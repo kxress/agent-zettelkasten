@@ -1,0 +1,21 @@
+{
+  "hooks": {},
+  "codexcli": {
+    "hooks": {
+      "beforeSubmitPrompt": [
+        {
+          "command": "node tools/zettelkasten.mjs capture --hook --harness codexcli"
+        }
+      ]
+    }
+  },
+  "claudecode": {
+    "hooks": {
+      "beforeSubmitPrompt": [
+        {
+          "command": "node tools/zettelkasten.mjs capture --hook --harness claudecode"
+        }
+      ]
+    }
+  }
+}
