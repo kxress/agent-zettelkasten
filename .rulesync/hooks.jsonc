@@ -4,7 +4,7 @@
     "hooks": {
       "beforeSubmitPrompt": [
         {
-          "command": "node tools/zettelkasten.mjs capture --hook --harness codexcli"
+          "command": "node tools/zettelkasten.mjs capture --hook --harness codexcli --agent Codex"
         }
       ]
     }
@@ -13,7 +13,7 @@
     "hooks": {
       "beforeSubmitPrompt": [
         {
-          "command": "node tools/zettelkasten.mjs capture --hook --harness claudecode"
+          "command": "node tools/zettelkasten.mjs capture --hook --harness claudecode --agent Claude"
         }
       ]
     }
