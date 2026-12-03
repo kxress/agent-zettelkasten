@@ -1,21 +1,21 @@
 ## 1. Foundation
 
 - [x] 1.1 Settle the design questions
-- [ ] 1.2 Go module, pinned tools and check tasks in mise.toml
-- [ ] 1.3 Plugin manifest and marketplace file
+- [x] 1.2 Go module, pinned tools and check tasks in mise.toml
+- [x] 1.3 Plugin manifest and marketplace file
 
 ## 2. Archive and sync
 
-- [ ] 2.1 Paths, note format and redaction, with tests
-- [ ] 2.2 `zettel init`, `new`, `append`, `list` and `path`, with UTC/local boundary tests
-- [ ] 2.3 Lock, commit, merge, push and conflict rules; test with two clones and a local bare remote
-- [ ] 2.4 `zettel sync` and `check` (note format)
+- [x] 2.1 Paths, note format and redaction, with tests
+- [x] 2.2 `zettel init`, `new`, `append`, `list` and `path`, with UTC/local boundary tests
+- [x] 2.3 Lock, commit, merge, push and conflict rules; test with two clones and a local bare remote
+- [x] 2.4 `zettel sync` and `check` (note format)
 
 ## 3. Plugin
 
-- [ ] 3.1 Capture and recall skills in `.rulesync/`; generate the plugin
-- [ ] 3.2 `claude plugin validate`, then a real session with `--plugin-dir`
-- [ ] 3.3 README
+- [x] 3.1 Capture and recall skills in `.rulesync/`; generate the plugin
+- [x] 3.2 `claude plugin validate`, then a real session with `--plugin-dir`
+- [x] 3.3 README
 - [ ] 3.4 Trial on real work; tune the skill triggers
 
 ## 4. Summaries

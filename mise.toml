@@ -1,4 +1,23 @@
 [tools]
+go = "1.27.4"
 node = "24.23.0"
 "npm:rulesync" = "43.18.2"
 "npm:@fission-ai/openspec" = "2.2.0"
+
+[tasks.build]
+description = "Build the CLI into dist/"
+run = "go build -trimpath -o dist/ ./cmd/zettel"
+
+[tasks.generate]
+description = "Generate the plugin skills from .rulesync/"
+run = "rulesync generate --targets claudecode-plugin --features skills --output-roots ./plugin"
+
+[tasks.check]
+description = "Vet, test, regenerate the plugin and validate the specs"
+run = [
+  "go vet ./...",
+  "go test ./...",
+  "rulesync generate --targets claudecode-plugin --features skills --output-roots ./plugin",
+  "git diff --exit-code -- plugin/skills",
+  "openspec validate --all --strict",
+]

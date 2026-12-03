@@ -9,7 +9,7 @@ Every command that changes the archive SHALL commit, merge the remote branch and
 
 #### Scenario: Offline
 - **WHEN** the remote cannot be reached
-- **THEN** the note stays committed locally, the command warns and exits zero, and a later sync pushes it
+- **THEN** `new` and `append` keep the note committed locally, warn and exit zero, and a later sync pushes it
 
 ### Requirement: One Git writer per machine
 The CLI SHALL hold a lock during Git operations and SHALL recover a lock whose process is gone. It MUST NOT hold that lock while waiting for a model.
