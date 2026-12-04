@@ -31,4 +31,4 @@
 - [x] 5.2 Release workflow for Windows, Linux and macOS binaries
 - [x] 5.3 Generate the skills for Codex
 - [x] 5.5 Test the Codex skills in Codex
-- [ ] 5.4 Install on each machine and confirm notes travel between two of them
+- [x] 5.4 Install on each machine and confirm notes travel between two of them
