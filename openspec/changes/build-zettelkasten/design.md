@@ -34,7 +34,7 @@ Generated files are committed because plugin installation does not run Rulesync.
 ### Archive layout
 
 ```text
-<ZETTEL_HOME>/        Git repository, default ~/zettelkasten
+<ZETTEL_HOME>/        Git repository, default <Documents>/zettelkasten
   zettels/2026/12/03/20261203T155100123Z.md
   summaries/daily/2026/12/2026-12-03.md
   summaries/monthly/2026/2026-12.md
@@ -83,7 +83,7 @@ Sync merges instead of rebasing. Aborting a rebase resets the working tree and c
 
 - Tags: `#decision #discovery #problem #question #idea #reference #correction #checkpoint`. No workflow states, because append-only notes would leave them stale.
 - Agents link to topics from notes and leave topic files to the user.
-- The trial uses a local archive at `~/zettelkasten`.
+- The archive defaults to `zettelkasten` in the Documents folder: the Windows known folder, which may be redirected; `XDG_DOCUMENTS_DIR` on Linux; `~/Documents` otherwise.
 
 ## Open Questions
 

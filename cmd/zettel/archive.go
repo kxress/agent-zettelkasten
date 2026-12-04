@@ -40,11 +40,11 @@ func archiveDir() (string, error) {
 	if dir := os.Getenv("ZETTEL_HOME"); dir != "" {
 		return filepath.Abs(dir)
 	}
-	home, err := os.UserHomeDir()
+	docs, err := documentsDir()
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("cannot find the Documents folder; set ZETTEL_HOME: %w", err)
 	}
-	return filepath.Join(home, "zettelkasten"), nil
+	return filepath.Join(docs, "zettelkasten"), nil
 }
 
 func formatID(t time.Time) string {

@@ -26,7 +26,7 @@ const usage = `usage: zettel <command>
   check                              report malformed notes
   version
 
-The archive is ZETTEL_HOME, or ~/zettelkasten.
+The archive is ZETTEL_HOME, or zettelkasten in your Documents folder.
 `
 
 func main() {

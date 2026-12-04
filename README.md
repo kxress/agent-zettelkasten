@@ -20,7 +20,7 @@ zettel init                 # local only
 zettel init <remote-url>    # clone, or start from an empty remote
 ```
 
-It lives at `~/zettelkasten`, or at `ZETTEL_HOME`. To add a remote later, run `zettel init <remote-url>` again.
+It lives in `zettelkasten` inside your Documents folder, or at `ZETTEL_HOME`. On Windows that is the real Documents folder, even when it has been moved to OneDrive or another drive. On Linux it follows `XDG_DOCUMENTS_DIR`. To add a remote later, run `zettel init <remote-url>` again.
 
 Install the plugin from a checkout:
 
