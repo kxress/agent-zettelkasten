@@ -1,0 +1,6 @@
+{
+  "name": "zettelkasten",
+  "version": "0.1.0",
+  "description": "Record and recall work in a Git-synced Markdown Zettelkasten.",
+  "author": { "name": "kxress" }
+}

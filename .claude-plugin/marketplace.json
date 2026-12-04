@@ -1,0 +1,11 @@
+{
+  "name": "zettelkasten",
+  "owner": { "name": "kxress" },
+  "plugins": [
+    {
+      "name": "zettelkasten",
+      "source": "./plugin",
+      "description": "Record and recall work in a Git-synced Markdown Zettelkasten."
+    }
+  ]
+}
