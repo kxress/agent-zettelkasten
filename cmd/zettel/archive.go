@@ -17,7 +17,17 @@ const idLayout = "20060102T150405.000Z"
 
 var idPattern = regexp.MustCompile(`^\d{8}T\d{9}Z$`)
 
-type archive struct{ dir string }
+// archive is a folder of notes. A user archive is a whole repository; a
+// project archive is the zettelkasten folder of a project repository.
+type archive struct {
+	dir     string
+	gitDir  string
+	project bool
+}
+
+func userArchive(dir string) archive {
+	return archive{dir: dir, gitDir: filepath.Join(dir, ".git")}
+}
 
 type note struct {
 	id      string
@@ -25,7 +35,22 @@ type note struct {
 	summary string
 }
 
-func openArchive() (archive, error) {
+// openArchive returns the project archive around the current directory, or
+// the user archive when there is none or user is set.
+func openArchive(user bool) (archive, error) {
+	if !user {
+		wd, err := os.Getwd()
+		if err != nil {
+			return archive{}, err
+		}
+		if p, ok := findProject(wd); ok {
+			return p, nil
+		}
+	}
+	return openUserArchive()
+}
+
+func openUserArchive() (archive, error) {
 	dir, err := archiveDir()
 	if err != nil {
 		return archive{}, err
@@ -33,7 +58,7 @@ func openArchive() (archive, error) {
 	if _, err := os.Stat(filepath.Join(dir, ".git")); err != nil {
 		return archive{}, fmt.Errorf("no archive at %s; run `zettel init [remote]` or set ZETTEL_HOME", dir)
 	}
-	return archive{dir}, nil
+	return userArchive(dir), nil
 }
 
 func archiveDir() (string, error) {
@@ -71,13 +96,20 @@ func (a archive) notePath(t time.Time) string {
 }
 
 // create writes a new note, moving to the next free millisecond on collision.
-func (a archive) create(now time.Time, summary, body string) (string, error) {
+// The ID is also kept free in the avoid archives, which receive mirrored notes.
+func (a archive) create(now time.Time, summary, body string, avoid ...archive) (string, error) {
 	summary = strings.TrimSpace(summary)
 	if summary == "" || strings.ContainsAny(summary, "\r\n") {
 		return "", errors.New("--summary must be one non-empty line")
 	}
 	content := "summary: " + summary + "\n---\n\n" + strings.TrimSpace(body) + "\n"
+next:
 	for t := now; ; t = t.Add(time.Millisecond) {
+		for _, other := range avoid {
+			if _, err := os.Lstat(other.notePath(t)); err == nil {
+				continue next
+			}
+		}
 		path := a.notePath(t)
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 			return "", err

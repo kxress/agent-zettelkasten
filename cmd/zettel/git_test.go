@@ -21,7 +21,7 @@ func clones(t *testing.T) (archive, archive) {
 	if _, err := runGit(root, "init", "--quiet", "--bare", "-b", "master", remote); err != nil {
 		t.Fatal(err)
 	}
-	one, two := archive{filepath.Join(root, "one")}, archive{filepath.Join(root, "two")}
+	one, two := userArchive(filepath.Join(root, "one")), userArchive(filepath.Join(root, "two"))
 	for _, a := range []archive{one, two} {
 		if err := initArchive(a.dir, remote); err != nil {
 			t.Fatal(err)

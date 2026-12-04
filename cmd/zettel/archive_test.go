@@ -11,7 +11,7 @@ import (
 var brt = time.FixedZone("BRT", -3*3600)
 
 func TestCreateUsesUTCAndAvoidsCollisions(t *testing.T) {
-	a := archive{t.TempDir()}
+	a := userArchive(t.TempDir())
 	now := time.Date(2026, 12, 3, 22, 0, 0, 999e6, brt)
 	first, err := a.create(now, "First", "Body")
 	if err != nil {
@@ -37,7 +37,7 @@ func TestCreateUsesUTCAndAvoidsCollisions(t *testing.T) {
 }
 
 func TestCreateRejectsBadSummary(t *testing.T) {
-	a := archive{t.TempDir()}
+	a := userArchive(t.TempDir())
 	for _, summary := range []string{"", " ", "a\nb"} {
 		if _, err := a.create(time.Now(), summary, "Body"); err == nil {
 			t.Errorf("summary %q accepted", summary)
@@ -46,7 +46,7 @@ func TestCreateRejectsBadSummary(t *testing.T) {
 }
 
 func TestListUsesLocalDays(t *testing.T) {
-	a := archive{t.TempDir()}
+	a := userArchive(t.TempDir())
 	for _, at := range []time.Time{
 		time.Date(2026, 12, 3, 2, 59, 0, 0, time.UTC), // December 2 locally
 		time.Date(2026, 12, 3, 3, 0, 0, 0, time.UTC),
@@ -88,7 +88,7 @@ func TestLocalRangeDefaults(t *testing.T) {
 }
 
 func TestAppendStopsOnceSummarized(t *testing.T) {
-	a := archive{t.TempDir()}
+	a := userArchive(t.TempDir())
 	path, err := a.create(time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC), "S", "Body")
 	if err != nil {
 		t.Fatal(err)
@@ -115,7 +115,7 @@ func TestAppendStopsOnceSummarized(t *testing.T) {
 }
 
 func TestCheckFindsProblems(t *testing.T) {
-	a := archive{t.TempDir()}
+	a := userArchive(t.TempDir())
 	write(t, filepath.Join(a.dir, "zettels/2026/12/03/20261203T120000000Z.md"), "no summary\n")
 	write(t, filepath.Join(a.dir, "zettels/2026/12/03/20261204T120000000Z.md"), "summary: x\n---\n")
 	write(t, filepath.Join(a.dir, "zettels/2026/12/03/20261203T130000000Z.md"), "summary: x\nsummary: y\n---\n")

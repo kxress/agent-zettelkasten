@@ -50,7 +50,7 @@ func runGit(dir string, args ...string) (string, error) {
 func (a archive) git(args ...string) (string, error) { return runGit(a.dir, args...) }
 
 func (a archive) lock() (func(), error) {
-	path := filepath.Join(a.dir, ".git", "zettel.lock")
+	path := filepath.Join(a.gitDir, "zettel.lock")
 	for deadline := time.Now().Add(lockTimeout); ; {
 		release, busy, err := tryLock(path)
 		if err == nil {
@@ -78,7 +78,10 @@ func (a archive) sync() error {
 // syncLocked commits everything, merges the remote branch and pushes. An error
 // never loses work: whatever was committed stays committed.
 func (a archive) syncLocked() error {
-	if _, err := os.Stat(filepath.Join(a.dir, ".git", "MERGE_HEAD")); err == nil {
+	if a.project {
+		return errors.Join(a.commitProject(), a.propagate())
+	}
+	if _, err := os.Stat(filepath.Join(a.gitDir, "MERGE_HEAD")); err == nil {
 		return errors.New("a merge is in progress in the archive; finish it with `git commit` or cancel it with `git merge --abort`")
 	}
 	ref, err := a.git("symbolic-ref", "--short", "HEAD")
@@ -149,7 +152,7 @@ func (a archive) merge(upstream string) (retry bool, err error) {
 	if mergeErr == nil {
 		return false, nil
 	}
-	if _, err := os.Stat(filepath.Join(a.dir, ".git", "MERGE_HEAD")); err != nil {
+	if _, err := os.Stat(filepath.Join(a.gitDir, "MERGE_HEAD")); err != nil {
 		return true, mergeErr
 	}
 	out, err := a.git("diff", "--name-only", "--diff-filter=U", "-z")
@@ -196,7 +199,7 @@ func initArchive(dir, remote string) error {
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
-	a := archive{dir}
+	a := userArchive(dir)
 	_, gitErr := os.Stat(filepath.Join(dir, ".git"))
 	switch {
 	case gitErr == nil:
@@ -238,7 +241,10 @@ func initArchive(dir, remote string) error {
 
 // commitUnlessMerging saves local work when the remote could not be reached.
 func (a archive) commitUnlessMerging() error {
-	if _, err := os.Stat(filepath.Join(a.dir, ".git", "MERGE_HEAD")); err == nil {
+	if a.project {
+		return a.commitProject()
+	}
+	if _, err := os.Stat(filepath.Join(a.gitDir, "MERGE_HEAD")); err == nil {
 		return nil
 	}
 	return a.commit()

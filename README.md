@@ -1,8 +1,8 @@
 # Agent Zettelkasten
 
-A Git-synced Markdown Zettelkasten that coding agents write and read. `zettel` is the CLI; `plugin/` is a Claude Code plugin with two skills that tell agents when to use it. There are no hooks: the agent decides what to record.
+A Git-synced Markdown Zettelkasten that coding agents write and read. `zettel` is the CLI; `plugin/` is a Claude Code plugin whose skills tell agents when to use it. There are no hooks: the agent decides what to record.
 
-Version 2. It replaces the v1 request journal that was here before; v1 notes are moved with the `zettel-migrate` skill.
+Version 2. It replaces the v1 request journal that was here before; To move a v1 journal, run the `zettel-migrate` skill in that repository; agents never start it on their own.
 
 ## Set up
 
@@ -49,9 +49,23 @@ Body with [[wikilinks]] and #tags.
 
 Daily, monthly and yearly summaries are planned and not built yet. See `openspec/changes/build-zettelkasten/`.
 
+## Project archives
+
+A repository can keep its own notes in `zettelkasten/` at its root:
+
+```sh
+zettel init --project
+```
+
+Inside that repository, every command uses the project archive, so notes travel with the code. Commits include only `zettelkasten/`: other staged work stays staged, the project's hooks run and nothing is pushed. While the project is mid-merge or mid-rebase, notes wait for a later `zettel sync`.
+
+Each project write also copies the project's notes, including ones teammates pushed, to the same paths in your user archive and syncs it, so the user archive holds everything. Deleting a project note does not delete the copy. Without a user archive, nothing is copied.
+
+Pass `--user` to any command to use the user archive from inside a project.
+
 ## Sync
 
-`new`, `append` and `sync` commit everything in the archive, merge the remote and push. Conflicting notes keep both sides. A topic conflict stops the sync and waits for you.
+In the user archive, `new`, `append` and `sync` commit everything, merge the remote and push. Conflicting notes keep both sides. A topic conflict stops the sync and waits for you.
 
 `new` and `append` redact text that looks like a credential. Direct edits are not checked.
 

@@ -13,12 +13,14 @@ import (
 )
 
 // version matches plugin/.claude-plugin/plugin.json.
-const version = "0.1.0"
+const version = "0.2.0"
 
 const usage = `usage: zettel <command>
 
-  init [remote]                      create the archive, or clone it
+  init [remote]                      create the user archive, or clone it
+  init --project                     create a project archive in this repository
   new --summary <text> [--file <f>]  create a note; the body comes from stdin or a file
+      [--at <time>] [--no-sync]      use an RFC 3339 time or note ID; write without syncing
   append [--file <f>] <id>           add to a note that is not summarized yet
   list [--from <date>] [--to <date>] list notes by local date (default: today)
   path [id]                          print the archive directory, or a note's path
@@ -26,7 +28,10 @@ const usage = `usage: zettel <command>
   check                              report malformed notes
   version
 
-The archive is ZETTEL_HOME, or zettelkasten in your Documents folder.
+The user archive is ZETTEL_HOME, or zettelkasten in your Documents folder.
+Inside a repository with a zettelkasten folder made by init --project, commands
+use that project archive instead: they commit only that folder, never push, and
+copy its notes to the user archive. Pass --user to any command to skip it.
 `
 
 func main() {
@@ -45,8 +50,12 @@ func main() {
 
 func run(command string, args []string) error {
 	flags := flag.NewFlagSet(command, flag.ContinueOnError)
-	var summary, file, from, to string
+	var summary, file, from, to, at string
+	var user, project, noSync bool
 	maxArgs := 0
+	if command != "init" && command != "version" {
+		flags.BoolVar(&user, "user", false, "use the user archive even inside a project")
+	}
 	switch command {
 	case "help", "-h", "--help":
 		fmt.Print(usage)
@@ -54,13 +63,18 @@ func run(command string, args []string) error {
 	case "new":
 		flags.StringVar(&summary, "summary", "", "one-line standalone summary")
 		flags.StringVar(&file, "file", "", "read the body from a UTF-8 file")
+		flags.StringVar(&at, "at", "", "note time, RFC 3339 or a note ID (default: now)")
+		flags.BoolVar(&noSync, "no-sync", false, "write the note without committing; run sync later")
 	case "append":
 		flags.StringVar(&file, "file", "", "read the text from a UTF-8 file")
 		maxArgs = 1
 	case "list":
 		flags.StringVar(&from, "from", "", "first local date, YYYY-MM-DD")
 		flags.StringVar(&to, "to", "", "last local date, YYYY-MM-DD")
-	case "init", "path":
+	case "init":
+		flags.BoolVar(&project, "project", false, "create a project archive in the current repository")
+		maxArgs = 1
+	case "path":
 		maxArgs = 1
 	case "sync", "check", "version":
 	default:
@@ -78,6 +92,21 @@ func run(command string, args []string) error {
 		fmt.Println(version)
 		return nil
 	case "init":
+		if project {
+			if flags.NArg() > 0 {
+				return errors.New("a project archive has no remote of its own; it travels with the project")
+			}
+			wd, err := os.Getwd()
+			if err != nil {
+				return err
+			}
+			a, err := initProject(wd)
+			if err != nil {
+				return err
+			}
+			fmt.Println(a.dir)
+			return a.sync()
+		}
 		dir, err := archiveDir()
 		if err != nil {
 			return err
@@ -86,25 +115,35 @@ func run(command string, args []string) error {
 			return err
 		}
 		fmt.Println(dir)
-		return archive{dir}.sync()
+		return userArchive(dir).sync()
 	}
 
-	a, err := openArchive()
+	a, err := openArchive(user)
 	if err != nil {
 		return err
 	}
 	switch command {
 	case "new":
+		when, err := parseTime(at, time.Now())
+		if err != nil {
+			return err
+		}
 		body, err := readBody(file)
 		if err != nil {
 			return err
 		}
-		path, err := a.create(time.Now(), clean(summary), clean(body))
+		var avoid []archive
+		if u, err := openUserArchive(); err == nil && a.project {
+			avoid = append(avoid, u)
+		}
+		path, err := a.create(when, clean(summary), clean(body), avoid...)
 		if err != nil {
 			return err
 		}
 		fmt.Println(path)
-		warn(a.sync())
+		if !noSync {
+			warn(a.sync())
+		}
 	case "append":
 		if flags.NArg() != 1 {
 			return errors.New("append needs a note ID")
@@ -119,7 +158,11 @@ func run(command string, args []string) error {
 		}
 		defer release()
 		// Pull first: another machine may have summarized the note already.
-		pullErr := a.syncLocked()
+		// A project archive is pulled by the project's own workflow.
+		var pullErr error
+		if !a.project {
+			pullErr = a.syncLocked()
+		}
 		path, err := a.append(flags.Arg(0), clean(body))
 		if err != nil {
 			return err
@@ -170,6 +213,21 @@ func run(command string, args []string) error {
 		}
 	}
 	return nil
+}
+
+// parseTime accepts an RFC 3339 time or a note ID; empty means now.
+func parseTime(at string, now time.Time) (time.Time, error) {
+	if at == "" {
+		return now, nil
+	}
+	if t, err := parseID(at); err == nil {
+		return t, nil
+	}
+	t, err := time.Parse(time.RFC3339Nano, at)
+	if err != nil {
+		return t, fmt.Errorf("--at must be an RFC 3339 time or a note ID, got %q", at)
+	}
+	return t, nil
 }
 
 func readBody(file string) (string, error) {

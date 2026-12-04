@@ -30,6 +30,14 @@ In PowerShell, write the body to a temporary UTF-8 file outside the repository a
 - Link related notes by ID, for example `[[20261203T155100123Z]]`, and existing topics by name, for example `[[reporting]]`.
 - Leave out passwords, tokens, keys and other secrets. Redaction is only a backstop.
 
+## Project or user
+
+Inside a repository that has a project archive (a `zettelkasten/` folder made by `zettel init --project`), `zettel` uses it automatically. Those notes travel with the repository to its other users, and a copy goes to the user's own archive. Write there about the project: its code, decisions and problems.
+
+Pass `--user` to keep a note out of the project: the user's preferences, other projects, or anything personal. Outside a project, every note goes to the user archive.
+
+The project archive is committed on its own, and other staged work is left alone. If the project is mid-merge or a hook rejects the commit, the note is still saved; a later `zettel sync` commits it.
+
 ## Tags
 
 Optional. Use only these: `#decision` `#discovery` `#problem` `#question` `#idea` `#reference` `#correction` `#checkpoint`.
