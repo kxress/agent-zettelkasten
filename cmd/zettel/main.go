@@ -13,7 +13,7 @@ import (
 )
 
 // version matches plugin/.claude-plugin/plugin.json.
-const version = "0.2.0"
+const version = "0.3.0"
 
 const usage = `usage: zettel <command>
 
@@ -25,13 +25,18 @@ const usage = `usage: zettel <command>
   list [--from <date>] [--to <date>] list notes by local date (default: today)
   path [id]                          print the archive directory, or a note's path
   sync                               commit, merge and push
-  check                              report malformed notes
+  summarize [--dry-run]              write the daily, monthly and yearly summaries that are due
+  check                              report malformed notes and summaries
   version
 
 The user archive is ZETTEL_HOME, or zettelkasten in your Documents folder.
 Inside a repository with a zettelkasten folder made by init --project, commands
 use that project archive instead: they commit only that folder, never push, and
 copy its notes to the user archive. Pass --user to any command to skip it.
+
+Summaries live in the user archive. summarize runs ZETTEL_SUMMARIZER, or
+` + defaultSummarizer + `,
+with the prompt on stdin.
 `
 
 func main() {
@@ -51,7 +56,7 @@ func main() {
 func run(command string, args []string) error {
 	flags := flag.NewFlagSet(command, flag.ContinueOnError)
 	var summary, file, from, to, at string
-	var user, project, noSync bool
+	var user, project, noSync, dryRun bool
 	maxArgs := 0
 	if command != "init" && command != "version" {
 		flags.BoolVar(&user, "user", false, "use the user archive even inside a project")
@@ -76,6 +81,8 @@ func run(command string, args []string) error {
 		maxArgs = 1
 	case "path":
 		maxArgs = 1
+	case "summarize":
+		flags.BoolVar(&dryRun, "dry-run", false, "list the summaries that are due without writing them")
 	case "sync", "check", "version":
 	default:
 		return fmt.Errorf("unknown command %q\n%s", command, usage)
@@ -118,6 +125,9 @@ func run(command string, args []string) error {
 		return userArchive(dir).sync()
 	}
 
+	if command == "summarize" {
+		return summarize(dryRun)
+	}
 	a, err := openArchive(user)
 	if err != nil {
 		return err
@@ -143,6 +153,7 @@ func run(command string, args []string) error {
 		fmt.Println(path)
 		if !noSync {
 			warn(a.sync())
+			notice()
 		}
 	case "append":
 		if flags.NArg() != 1 {
@@ -163,7 +174,11 @@ func run(command string, args []string) error {
 		if !a.project {
 			pullErr = a.syncLocked()
 		}
-		path, err := a.append(flags.Arg(0), clean(body))
+		var copies []archive
+		if u, err := openUserArchive(); err == nil && a.project {
+			copies = append(copies, u)
+		}
+		path, err := a.append(flags.Arg(0), clean(body), copies...)
 		if err != nil {
 			return err
 		}
@@ -173,6 +188,8 @@ func run(command string, args []string) error {
 			return nil
 		}
 		warn(a.syncLocked())
+		release()
+		notice()
 	case "list":
 		start, end, err := localRange(from, to, time.Now())
 		if err != nil {
@@ -199,7 +216,10 @@ func run(command string, args []string) error {
 		}
 		fmt.Println(a.notePath(t))
 	case "sync":
-		return a.sync()
+		if err := a.sync(); err != nil {
+			return err
+		}
+		notice()
 	case "check":
 		problems, err := a.check()
 		if err != nil {
@@ -209,10 +229,49 @@ func run(command string, args []string) error {
 			fmt.Println(p)
 		}
 		if len(problems) > 0 {
-			return fmt.Errorf("%d malformed notes", len(problems))
+			return fmt.Errorf("%d problems", len(problems))
 		}
 	}
 	return nil
+}
+
+// summarize pulls, rebuilds the summaries that are due and syncs them.
+func summarize(dryRun bool) error {
+	u, err := openUserArchive()
+	if err != nil {
+		return err
+	}
+	if err := u.sync(); err != nil {
+		fmt.Fprintln(os.Stderr, "zettel: warning: working from the local copy:", err)
+	}
+	if dryRun {
+		due, err := u.due(time.Now())
+		for _, p := range due {
+			fmt.Println(p)
+		}
+		return err
+	}
+	run, err := summarizer()
+	if err != nil {
+		return err
+	}
+	n, err := u.summarize(time.Now(), run, func(p string) { fmt.Fprintln(os.Stderr, "zettel: writing the", p, "summary") })
+	fmt.Printf("%d summaries written\n", n)
+	if n > 0 {
+		err = errors.Join(err, u.sync())
+	}
+	return err
+}
+
+// notice says when summaries are due. It never calls a model.
+func notice() {
+	u, err := openUserArchive()
+	if err != nil {
+		return
+	}
+	if due, err := u.due(time.Now()); err == nil && len(due) > 0 {
+		fmt.Fprintf(os.Stderr, "zettel: %d summaries are due; run `zettel summarize`\n", len(due))
+	}
 }
 
 // parseTime accepts an RFC 3339 time or a note ID; empty means now.

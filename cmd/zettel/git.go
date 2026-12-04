@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -54,7 +55,8 @@ func (a archive) lock() (func(), error) {
 	for deadline := time.Now().Add(lockTimeout); ; {
 		release, busy, err := tryLock(path)
 		if err == nil {
-			return release, nil
+			var once sync.Once
+			return func() { once.Do(release) }, nil
 		}
 		if !busy {
 			return nil, err

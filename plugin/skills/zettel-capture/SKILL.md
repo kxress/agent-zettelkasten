@@ -24,6 +24,8 @@ EOF
 
 In PowerShell, write the body to a temporary UTF-8 file outside the repository and pass `--file <path>`, because piping can corrupt non-ASCII text. The command saves, commits and syncs. If it warns that syncing failed, the note is safe and a later sync sends it.
 
+If it says summaries are due, run `zettel summarize` before your final reply. It calls a model for each finished day, month and year that changed, so it can take a few minutes. If it fails, mention it and move on; the next run retries.
+
 - Write for an agent with no access to this conversation: name the project, paths, versions and reasons.
 - Record activity (what was done, decided, found) and knowledge (what is reusable). Write two linked notes when each has value alone.
 - Link related notes by ID, for example `[[20261203T155100123Z]]`, and existing topics by name, for example `[[reporting]]`.

@@ -6,7 +6,7 @@ Version 2. It replaces the v1 request journal that was here before; To move a v1
 
 ## Set up
 
-Build with the pinned Go and put the binary on your PATH:
+Download `zettel` for your system from the [releases](https://github.com/kxress/agent-zettelkasten/releases) and put it on your PATH. To build it instead:
 
 ```sh
 mise install
@@ -22,17 +22,22 @@ zettel init <remote-url>    # clone, or start from an empty remote
 
 It lives in `zettelkasten` inside your Documents folder, or at `ZETTEL_HOME`. On Windows that is the real Documents folder, even when it has been moved to OneDrive or another drive. On Linux it follows `XDG_DOCUMENTS_DIR`. To add a remote later, run `zettel init <remote-url>` again.
 
-Install the plugin from a checkout:
+Install the Claude Code plugin:
 
 ```sh
-claude plugin marketplace add /path/to/this/repository
+claude plugin marketplace add kxress/agent-zettelkasten
 claude plugin install zettelkasten@agent-zettelkasten
 ```
+
+For Codex, unpack `zettel_<version>_codex_skills.zip` from the release into `~/.agents/skills/`, or copy `codex/.agents/skills/*` from a checkout.
 
 ## Archive
 
 ```text
 zettels/<yyyy>/<mm>/<dd>/<timestamp>.md   notes, dated in UTC
+summaries/daily/<yyyy>/<mm>/<date>.md     one per finished UTC day
+summaries/monthly/<yyyy>/<yyyy-mm>.md
+summaries/yearly/<yyyy>.md
 topics/<name>.md                          written only by you
 ```
 
@@ -47,7 +52,19 @@ Body with [[wikilinks]] and #tags.
 
 `zettel list --from 2026-12-01 --to 2026-12-03` reads dates as local days. Run `zettel help` for the rest.
 
-Daily, monthly and yearly summaries are planned and not built yet. See `openspec/changes/build-zettelkasten/`.
+## Summaries
+
+`zettel summarize` writes a summary for each finished UTC day from its notes, each finished month from its days and each finished year from its months. Every summary ends with its sources and their Git blob hashes:
+
+```markdown
+#### Zettels
+
+- [[20261203T155100123Z]] `a1b2c3d4e5f6`
+```
+
+A summary is rebuilt only when that list no longer matches its sources, so the model runs only for what changed; `git cat-file -p a1b2c3d4e5f6` shows what was summarized. When summaries are due, `new`, `append` and `sync` say so, and the capture skill runs `zettel summarize`. `--dry-run` lists them.
+
+The summarizer is `claude -p --safe-mode --tools "" --no-session-persistence --model haiku`, with the prompt on stdin. Set `ZETTEL_SUMMARIZER` to use another command. A failed or empty run changes nothing.
 
 ## Project archives
 
@@ -71,7 +88,7 @@ In the user archive, `new`, `append` and `sync` commit everything, merge the rem
 
 ## Develop
 
-Edit skills in `.rulesync/`, then run `mise run generate`. `mise run check` runs everything. Keep the version in `cmd/zettel/main.go` and `plugin/.claude-plugin/plugin.json` the same.
+Edit skills in `.rulesync/`, then run `mise run generate`, which writes `plugin/skills/` and `codex/`. `mise run check` runs everything. Keep the version in `cmd/zettel/main.go` and `plugin/.claude-plugin/plugin.json` the same. Pushing a tag `v<version>` builds the binaries and publishes a release.
 
 If your mise config sets `enable_tools`, allow this repository's tools first:
 

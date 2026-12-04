@@ -130,19 +130,21 @@ next:
 	}
 }
 
-// append adds to a note that no daily summary lists. The caller holds the lock.
-func (a archive) append(id, body string) (string, error) {
+// append adds to a note that no daily summary lists, in this archive or in
+// the others that hold a copy. The caller holds the lock.
+func (a archive) append(id, body string, copies ...archive) (string, error) {
 	t, err := parseID(id)
 	if err != nil {
 		return "", err
 	}
-	daily := filepath.Join(a.dir, "summaries", "daily", filepath.FromSlash(t.Format("2006/01")), t.Format("2006-01-02")+".md")
-	summary, err := os.ReadFile(daily)
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return "", err
-	}
-	if strings.Contains(string(summary), "[["+id+"]]") {
-		return "", fmt.Errorf("%s is already in a daily summary; create a new note that links to [[%s]]", id, id)
+	for _, x := range append([]archive{a}, copies...) {
+		summary, err := os.ReadFile(x.summaryPath(period{daily, t.Truncate(24 * time.Hour)}))
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return "", err
+		}
+		if strings.Contains(string(summary), "[["+id+"]]") {
+			return "", fmt.Errorf("%s is already in a daily summary; create a new note that links to [[%s]]", id, id)
+		}
 	}
 	path := a.notePath(t)
 	old, err := os.ReadFile(path)
@@ -203,6 +205,7 @@ func readSummary(path string) (string, error) {
 func (a archive) check() ([]string, error) {
 	var problems []string
 	root := filepath.Join(a.dir, "zettels")
+	problems = append(problems, a.checkSummaries()...)
 	err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			if path == root && errors.Is(err, fs.ErrNotExist) {

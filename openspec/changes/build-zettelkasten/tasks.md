@@ -20,13 +20,15 @@
 
 ## 4. Summaries
 
-- [ ] 4.1 Content hashes and staleness detection across the three levels
-- [ ] 4.2 `zettel summarize`, the pending notice and summary checks; test with a fake summarizer
-- [ ] 4.3 Prompts, then one real run with `claude -p`
+- [x] 4.1 Content hashes and staleness detection across the three levels
+- [x] 4.2 `zettel summarize`, the pending notice and summary checks; test with a fake summarizer
+- [x] 4.3 Prompts
+- [ ] 4.4 One real run with `claude -p`
 
 ## 5. Rollout
 
 - [ ] 5.1 Create the kxress remotes after the user confirms names and visibility
-- [ ] 5.2 Release workflow for Windows, Linux and macOS binaries
-- [ ] 5.3 Generate the skills for Codex and test them there
+- [x] 5.2 Release workflow for Windows, Linux and macOS binaries
+- [x] 5.3 Generate the skills for Codex
+- [ ] 5.5 Test the Codex skills in Codex
 - [ ] 5.4 Install on each machine and confirm notes travel between two of them
