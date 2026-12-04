@@ -13,7 +13,7 @@ import (
 )
 
 // version matches plugin/.claude-plugin/plugin.json.
-const version = "0.3.0"
+const version = "0.3.1"
 
 const usage = `usage: zettel <command>
 
@@ -228,6 +228,7 @@ func run(command string, args []string) error {
 		for _, p := range problems {
 			fmt.Println(p)
 		}
+		fmt.Printf("checked %d notes in %s\n", a.count(), a.dir)
 		if len(problems) > 0 {
 			return fmt.Errorf("%d problems", len(problems))
 		}

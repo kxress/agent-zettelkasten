@@ -10,4 +10,4 @@
 - [x] 2.1 Capture and recall skills cover project archives
 - [x] 2.2 `zettel-migrate` skill; scripted dry run on a temporary copy of a real v1 project (151 of 151 entries)
 - [x] 2.3 README
-- [ ] 2.4 Agent-driven migration run with the skill, including pack removal
+- [x] 2.4 Agent-driven migration run with the skill, including pack removal

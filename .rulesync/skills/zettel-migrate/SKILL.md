@@ -27,18 +27,18 @@ Move `zettelkasten/` to a new temporary folder outside the repository. If Git tr
 
 ## 3. Create the project archive
 
-Run `zettel init --project` in the repository. It prints the new `zettelkasten/` path.
+Run `zettel init --project` in the repository. It prints the new `zettelkasten/` path and commits the marker file `zettelkasten/.gitattributes`, together with the deletion of any tracked v1 files there. That commit touches only `zettelkasten/` and is expected.
 
 ## 4. Convert each entry
 
 For every entry, oldest first, write a script rather than running commands one by one:
 
 - Time: `captured_utc` from the front matter, or the timestamp in the file name if it is missing.
-- Summary: the front matter `summary`, unquoted, on one line.
+- Summary: the front matter `summary`, unquoted, on one line. If it is a placeholder such as "Pending summary", write a real one from the body.
 - Body: everything after the `# ` heading, unchanged. Add a final line: `Migrated from v1 <old relative path>. #reference`.
 - Run `zettel new --no-sync --at <time> --summary <summary> --file <body file>`, with body files written as UTF-8 in a temporary folder outside the repository. Pass arguments without a shell where you can, so quotes in summaries survive.
 
-Then run `zettel check` and fix anything it reports.
+Then run `zettel check`. It prints how many notes it checked and any problems; fix those.
 
 ## 5. Verify
 
@@ -46,8 +46,8 @@ The number of notes under `zettelkasten/zettels/` must equal the number of entri
 
 ## 6. Remove the v1 pack
 
-Delete the pack files the user agreed to, and regenerate any outputs they produced, such as `rulesync generate`. Remove v1 references from READMEs and agent instructions. Do not touch unrelated rules or hooks.
+Delete the pack files the user agreed to, and regenerate any outputs they produced, such as `rulesync generate`. Remove v1 references from READMEs and agent instructions. Do not touch unrelated rules or hooks. If a tool or dependency served v1 and something else, such as a notes app, keep it and mention it instead.
 
 ## 7. Finish
 
-Run `zettel sync`. It commits only `zettelkasten/` and copies the notes to the user archive. Leave the pack removal uncommitted and tell the user: entries found, notes created, files removed, and where the temporary copy is, so they can delete it once they are satisfied.
+Run `zettel sync`. It commits only `zettelkasten/` and copies the notes to the user archive. If it says summaries are due, run `zettel summarize`. Leave the pack removal uncommitted and tell the user: entries found, notes created, files removed, and where the temporary copy is, so they can delete it once they are satisfied.

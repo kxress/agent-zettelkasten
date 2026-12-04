@@ -231,6 +231,20 @@ func (a archive) check() ([]string, error) {
 	return problems, err
 }
 
+// count returns the number of files that are named and placed like notes.
+func (a archive) count() int {
+	n := 0
+	filepath.WalkDir(filepath.Join(a.dir, "zettels"), func(path string, entry fs.DirEntry, err error) error {
+		if err == nil && entry.Type().IsRegular() {
+			if t, err := parseID(strings.TrimSuffix(entry.Name(), ".md")); err == nil && a.notePath(t) == path {
+				n++
+			}
+		}
+		return nil
+	})
+	return n
+}
+
 // localRange turns inclusive local dates into a half-open time range.
 // Both default to today; a lone --from runs to today, a lone --to is one day.
 func localRange(from, to string, now time.Time) (time.Time, time.Time, error) {
