@@ -1,8 +1,8 @@
-# Zettelkasten
+# Agent Zettelkasten
 
 A Git-synced Markdown Zettelkasten that coding agents write and read. `zettel` is the CLI; `plugin/` is a Claude Code plugin with two skills that tell agents when to use it. There are no hooks: the agent decides what to record.
 
-It succeeds `agent-zettelkasten` as a separate project. There is no migration path; ask your agent to move old notes if you want them.
+Version 2. It replaces the v1 request journal that was here before; v1 notes are moved with the `zettel-migrate` skill.
 
 ## Set up
 
@@ -26,7 +26,7 @@ Install the plugin from a checkout:
 
 ```sh
 claude plugin marketplace add /path/to/this/repository
-claude plugin install zettelkasten@zettelkasten
+claude plugin install zettelkasten@agent-zettelkasten
 ```
 
 ## Archive
