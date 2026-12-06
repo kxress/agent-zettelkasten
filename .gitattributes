@@ -1,2 +1,4 @@
 * text=auto eol=lf
 *.cmd text eol=crlf
+cmd/zettel/model/*.vec binary
+cmd/zettel/model/*.vocab -text

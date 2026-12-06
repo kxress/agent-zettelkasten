@@ -134,6 +134,22 @@ func TestIndexRebuilds(t *testing.T) {
 	ix.Close()
 	if ix := openTestIndex(t, a); ix.memory || tagged(t, ix, "alpha") == "" {
 		t.Error("other version not rebuilt")
+	} else {
+		ix.Close()
+	}
+
+	ix = openTestIndex(t, a)
+	ix.db.Exec("UPDATE info SET value = 'other-model' WHERE key = 'model'")
+	ix.Close()
+	if ix := openTestIndex(t, a); ix.memory || tagged(t, ix, "alpha") == "" {
+		t.Error("other model not rebuilt")
+	} else {
+		var model string
+		ix.db.QueryRow("SELECT value FROM info WHERE key = 'model'").Scan(&model)
+		if model != modelName {
+			t.Errorf("model %s", model)
+		}
+		ix.Close()
 	}
 
 	for _, suffix := range []string{"-wal", "-shm"} {

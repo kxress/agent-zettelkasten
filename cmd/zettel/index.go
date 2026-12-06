@@ -19,13 +19,14 @@ import (
 )
 
 // indexVersion is the schema's PRAGMA user_version; any other value rebuilds.
-const indexVersion = 1
+const indexVersion = 2
 
 // recheckWindow is how close to its indexing a file's modification time
 // must be for the file to be rechecked by content, as Git does.
 const recheckWindow = 2 * time.Second
 
 const indexSchema = `
+CREATE TABLE info (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE files (
 	id INTEGER PRIMARY KEY,
 	path TEXT NOT NULL UNIQUE,    -- slash path from the archive root
@@ -158,8 +159,14 @@ func (ix *index) migrate() error {
 		return err
 	}
 	if v == indexVersion {
-		var n int
-		return ix.db.QueryRow("SELECT count(*) FROM files").Scan(&n)
+		var model string
+		if err := ix.db.QueryRow("SELECT value FROM info WHERE key = 'model'").Scan(&model); err != nil {
+			return err
+		}
+		if model != modelName {
+			return fmt.Errorf("index built with model %s, want %s", model, modelName)
+		}
+		return nil
 	}
 	var tables int
 	if err := ix.db.QueryRow("SELECT count(*) FROM sqlite_schema").Scan(&tables); err != nil {
@@ -170,6 +177,9 @@ func (ix *index) migrate() error {
 	}
 	return ix.update(func(tx *sql.Conn) error {
 		if _, err := tx.ExecContext(context.Background(), indexSchema); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(context.Background(), "INSERT INTO info VALUES ('model', ?)", modelName); err != nil {
 			return err
 		}
 		_, err := tx.ExecContext(context.Background(), fmt.Sprintf("PRAGMA user_version = %d", indexVersion))
@@ -338,9 +348,10 @@ func insertFile(ctx context.Context, conn *sql.Conn, s scope, rel string, data [
 	}
 	repo, branch := parseRepo(fm.repo)
 	res, err := conn.ExecContext(ctx, `INSERT INTO files
-		(path, scope, kind, note_id, utc, size, mtime, indexed, hash, title, description, repo, branch, metadata)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		rel, s.name, kind, noteID, utc, size, mtime, now.UnixNano(), hash, fm.title, fm.description, repo, branch, metadataJSON(fm))
+		(path, scope, kind, note_id, utc, size, mtime, indexed, hash, title, description, repo, branch, metadata, vector)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		rel, s.name, kind, noteID, utc, size, mtime, now.UnixNano(), hash, fm.title, fm.description, repo, branch, metadataJSON(fm),
+		packVector(loadModel().embed(fm.title+"\n"+fm.description+"\n"+body)))
 	if err != nil {
 		return err
 	}
