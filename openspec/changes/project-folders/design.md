@@ -29,7 +29,7 @@ v0.3.1 has a user archive plus optional project archives inside repositories, a 
 
 The archive has two kinds of content.
 
-**User-built:** the Markdown of every note, topic and summary, including its hashtags and wikilinks, the names in `tags`, and everything in `metadata`. The CLI:
+**User-built:** the Markdown of every note, topic and summary, including its hashtags and wikilinks, and everything in `metadata`. The CLI:
 - reads them for search;
 - never suggests names or values for them;
 - never changes them, except to redact credentials;
@@ -38,7 +38,7 @@ The archive has two kinds of content.
 **Strict:** everything else, which the CLI defines, writes where it can, fixes on sync where it can, and reports in `check` otherwise. None of it is configurable:
 - folders, file names and IDs;
 - the front matter keys and the form of their values;
-- `title`, `description`, `labels` and `repo`;
+- `title`, `description`, front matter `tags` and `repo`;
 - the child lists in summaries;
 - project config and Git.
 
@@ -74,9 +74,8 @@ A scope is the inbox or a project, and has a folder; note, summary, link and che
 ---
 title: picom blur hides Steam's popup menus
 description: Steam's menus are override-redirect windows that picom blurred away; excluding them by class_g fixed it
-labels: [discovery, problem]
+tags: [discovery, problem]
 repo: github.com/kxress/steam-twill@steam-theme
-tags: [steam]
 metadata:
   priority: high
   ticket: 42
@@ -93,25 +92,24 @@ The front matter keys are a closed set, in this order:
 |---|---|---|
 | `title` | strict: one line, a short statement (see Title and description) | required |
 | `description` | strict: one line, the note's summary | required |
-| `labels` | strict: typed, one-line array (see Labels) | required, at least one |
+| `tags` | strict: typed, one-line array from the tag set (see Tags) | required, at least one |
 | `repo` | strict: written by the CLI (see Repo) | when in a repository with a remote that resolves to the note's scope or to none |
-| `tags` | names user-built, form strict: one-line array | optional, adds to the inline tags |
 | `metadata` | user-built mapping (see Metadata) | optional |
 
 - There is no project key, because the folder says it, and no paths, because they differ per machine.
 - **Other keys:** Obsidian's own `aliases` and `cssclasses`, and the keys listed in `keys` in `zettel.toml`, are kept after `metadata` as written. The CLI does not read them. Obsidian writes an alias link as `[[<id>|alias]]`, which resolves by the ID.
 - **Unknown keys:** any other top-level key is left in place. `sync` warns and `check` reports it, and the agent moves its value into `metadata`. The CLI never moves keys, so it never writes into `metadata`.
 - **Agents:** agents add data only through `--meta`; there is no flag for a top-level key.
-- **Topics** belong to the user, and their front matter is free; only `labels`, when present, must hold values from the set.
+- **Topics** belong to the user, and their front matter is free, `tags` included.
 
-`sync` rewrites notes in the v0.3 form (`summary:` line, `---`) into front matter, with the old summary as `description`, and moves their hashtags from the v0.3 label vocabulary into `labels`; `#checkpoint` becomes `progress`, and `#correction` stays in the body as a tag. This one-time conversion is the only time the CLI changes a body for anything other than redaction. A converted note has no `title`, so `sync` warns and `check` reports it until one is written. Summaries use the same front matter without `labels` and `repo`.
+`sync` rewrites notes in the v0.3 form (`summary:` line, `---`) into front matter, with the old summary as `description`, and moves their hashtags from the v0.3 label vocabulary into `tags`; `#checkpoint` becomes `progress`, and `#correction` stays in the body as a tag. This one-time conversion is the only time the CLI changes a body for anything other than redaction. A converted note has no `title`, so `sync` warns and `check` reports it until one is written. Summaries use the same front matter without `tags` and `repo`.
 
 **Title and description.** Both are in the note, so the note stays the source of truth about itself; summaries and listings are built from them.
 - `title` names the note, in the style of Andy Matuschak's note titles: a short, specific statement of its point, such as the decision, finding, problem, question or state, never just a topic. File names are IDs, so this is the only readable name a note has. Foam shows it in its graph and link completion, and publishers such as Quartz and Hugo read it.
 - `description` is the note's one-line summary: what happened, why, and the outcome or context, which the title leaves out. `find`, `where` and the summarizer's inputs use it.
 - Both are required on zettels and summaries and must be one line. `new` takes them from `--title` and `--description`, and `summarize` from the summarizer's reply. `new`, `summarize` and `sync` warn, and still write, when a title is longer than 80 characters or a description longer than 200. `check` reports a missing one, not a long one.
 
-| Label | Weak title | Good title |
+| Tag | Weak title | Good title |
 |---|---|---|
 | decision | Branch naming | Keep `master` as the default branch in kxress repos |
 | discovery | picom notes | picom blur hides Steam's popup menus |
@@ -155,42 +153,43 @@ The archive must open as a vault in Obsidian and as a workspace in Foam, with th
 
 As in both editors, text in fenced, indented and inline code and in HTML is never a link or tag. A `# Heading` is a heading, and `#` inside a URL or a link is not a tag. Front matter is edited as a YAML node tree, so `metadata` and comments stay as written. `title` and `description` are written as YAML strings, quoted when they start with `#` or hold `: `.
 
-**Tags.** Tags follow Obsidian's syntax, which Foam also reads:
+**Tags.** Obsidian and Foam read a note's tags from two places, front matter `tags` and hashtags in the body, and treat them as one list. The CLI uses the same two places and gives them different owners:
+- **Front matter `tags` is strict.** It says what kind of statement a note makes, with values from a fixed set the CLI defines, the tag set.
+- **Hashtags are user-built.** They say what a note is about. Any hashtag can be written and searched, the CLI suggests none, and nothing is reported about them unless a lint rule restricts them.
+
+`find --tag` searches both places, as the editors do: `find --tag decision` also lists a note with `#decision` in its body, and `find --tag steam` also finds `#steam/icons`. In both editors the tag set's values appear in the tag pane next to the hashtags, so selecting `decision` there lists every decision.
+
+**Hashtags** follow Obsidian's syntax, which Foam also reads:
 - `#` then letters in any script, digits, emoji, `_`, `-` and `/`;
 - at least one non-digit, so `#1984` is not a tag and `#y1984` is;
 - no spaces;
 - `/` nests, so `#ssh/keys` is under `#ssh`;
 - compared without case.
 
-Front matter `tags` is written like `labels`: a one-line YAML array of names without `#`, `tags: [steam, ssh]`, which Obsidian reads as a list. The CLI also reads Foam's `tags: a, b` and block lists, and tidy rewrites them into one line.
+**The tag set**, in its order, is `decision discovery problem question idea reference progress`. In the code it is an enumeration, not free strings, and each value has a one-line meaning built into the CLI:
 
-Tags are user-built: any tag can be written and searched, the CLI suggests none, and nothing is reported about them unless a lint rule restricts them. `find --tag steam` also finds `#steam/icons`.
+| Tag | Meaning |
+|---|---|
+| decision | a choice and its reason |
+| discovery | a cause or behaviour found |
+| problem | something broken or blocking |
+| question | open, unanswered |
+| idea | proposed, not decided |
+| reference | facts to look up again: commands, setups |
+| progress | where work stands: what is done, what is next |
 
-**Labels.** Labels are not tags. They say what kind of statement a note makes, a strict field: the front matter key `labels`, a YAML array of values from a fixed set the CLI defines.
-- **Format:** written on one line as a YAML flow array, in the set's order with each label once, `labels: [decision, problem]`, which Obsidian reads as a list property. `new --label problem --label decision` writes the same line. The CLI also reads:
-  - a comma-separated string, `labels: decision, problem`, and a single label, `labels: decision`;
+A fixed bug is `problem` and `discovery`. Finished work with nothing learned is `progress`. Neither `zettel.toml` nor anything else can extend the set. A separate checkpoint system may come later, which is why `progress` does not take that name.
+- **Format:** front matter `tags` is written on one line as a YAML flow array of names without `#`, in the set's order with each value once, `tags: [decision, problem]`. `new --tag problem --tag decision` writes the same line. The CLI also reads:
+  - a comma-separated string, Foam's `tags: decision, problem`, and a single value, `tags: decision`;
   - a block list, which Obsidian writes when a property is edited in its Properties view.
 
-  Tidy rewrites both, and arrays out of order or with repeats, into the one-line array in the set's order. A mapping, or items that are not plain strings, is a `check` problem.
-- **Typed:** the set, in its order, is `decision discovery problem question idea reference progress`. In the code it is an enumeration, not free strings, and each label has a one-line meaning built into the CLI:
-
-  | Label | Meaning |
-  |---|---|
-  | decision | a choice and its reason |
-  | discovery | a cause or behaviour found |
-  | problem | something broken or blocking |
-  | question | open, unanswered |
-  | idea | proposed, not decided |
-  | reference | facts to look up again: commands, setups |
-  | progress | where work stands: what is done, what is next |
-
-  A fixed bug is `problem` and `discovery`. Finished work with nothing learned is `progress`. Neither `zettel.toml` nor anything else can extend the set. A separate checkpoint system may come later, which is why `progress` does not take that name.
+  Tidy rewrites both, and arrays out of order or with repeats, into the one-line array in the set's order, with any values outside the set kept after them as written. A mapping, or items that are not plain strings, is a `check` problem.
 - **Enforced:**
-  - `new` requires at least one `--label` and rejects values outside the set, listing the set with the meanings, as `--help` and `where` do.
-  - `sync` warns about a zettel without labels and about values outside the set.
+  - `new` requires at least one `--tag` and rejects values outside the set, listing the set with the meanings, as `--help` and `where` do, and saying that subjects go in the body as hashtags.
+  - `sync` warns about a zettel without front matter tags and about front matter values outside the set, such as a subject added in Obsidian's Properties view.
   - `check` reports both.
-- **Note kinds:** a note is a zettel, a summary or a topic. Every zettel has labels, topics may carry them, and summaries do not. `find --label` searches zettels and topics.
-- **Kept apart from tags:** a hashtag never becomes a label, and a label never becomes a tag. `#decision` in a body is a tag named `decision`, not a label. Obsidian shows `labels` as a list property and Foam ignores it, so labels never appear among either editor's tags.
+  - A hashtag never counts as front matter tags: a zettel with `#decision` in its body and no front matter `tags` is still reported.
+- **Note kinds:** a note is a zettel, a summary or a topic. Every zettel has front matter tags, summaries have none, and topics' front matter is free.
 
 **Links.** The CLI reads every form both editors write:
 - `[[x]]`, `[[x|text]]`;
@@ -231,7 +230,7 @@ links = true
 
 | Rule | Effect |
 |---|---|
-| `tags` | Only these tags are allowed, inline and in front matter. An allowed tag also allows the tags nested under it, and names compare without case. |
+| `tags` | Only these hashtags are allowed, besides the tag set's names. An allowed tag also allows the tags nested under it, and names compare without case. |
 | `metadata` | Only these top-level `metadata` keys are allowed. |
 | `links` | Report the link problems listed under Links. |
 
@@ -241,7 +240,7 @@ links = true
   - `new` and `sync` warn about findings in the notes they write or that changed, and still save them.
   - `check` reports findings over the whole archive and exits nonzero.
   - `where` prints the rules, so agents see the allowed names before writing.
-- Strict fields are not lint rules: a `title`, `description`, `labels` or `repo` rule, or any unknown key, makes the file invalid, and `check` reports it.
+- Strict fields are not lint rules: a `title`, `description` or `repo` rule, or any unknown key, makes the file invalid, and `check` reports it. The `tags` rule applies to hashtags and cannot add to the tag set: a front matter value outside the set is reported even when the rule lists it.
 
 ### Project config
 
@@ -351,15 +350,15 @@ Removing an entry is a hand edit of the TOML file.
   - the project's `repos` and local `paths`;
   - the path of the latest monthly summary;
   - the path, title and description of the 5 latest notes;
-  - the labels with their meanings;
-  - the tags and `metadata` keys already used in the scope, most used first, up to 30 of each, so agents can stay consistent without the CLI suggesting names;
+  - the tag set with its meanings;
+  - the hashtags and `metadata` keys already used in the scope, most used first, up to 30 of each, so agents can stay consistent without the CLI suggesting names;
   - the lint rules from `zettel.toml`, if any;
   - at step 5 of Resolution, the suggestions.
-- `--help`, on its own or after a command, prints the usage, and the labels with their meanings.
+- `--help`, on its own or after a command, prints the usage, and the tag set with its meanings.
 
 ### Never block
 
-The CLI fails only on invocation mistakes: a missing, empty or multi-line `--title` or `--description`, an empty body, an unknown flag, a missing `--label` or a label outside the set, a `--meta` without `=` or with a value that is not one line of YAML, a `--project` that names no scope, an invalid project name for `file`, a `--date` that is not a date or range, or a `find` query that is an ID no note has. Lint findings never fail a write. Everything else warns and goes on:
+The CLI fails only on invocation mistakes: a missing, empty or multi-line `--title` or `--description`, an empty body, an unknown flag, a missing `--tag` or one outside the tag set, a `--meta` without `=` or with a value that is not one line of YAML, a `--project` that names no scope, an invalid project name for `file`, a `--date` that is not a date or range, or a `find` query that is an ID no note has. Lint findings never fail a write. Everything else warns and goes on:
 
 | State | Behaviour |
 |---|---|
@@ -379,18 +378,19 @@ The creation message is what reveals a mistyped `ZETTEL_HOME`.
 
 | Command | Behaviour |
 |---|---|
-| `new --title <t> --description <d> --label <l>... [--meta <k>=<v>]... [--file <f>] [--project <p>]` | Picks an ID unused in every scope, writes the note in the resolved scope, prints its path and scope, syncs |
-| `find [<query>...] [--date <d>] [--label <l>]... [--tag <t>]... [--meta <k>[=<v>]]... [--links-to <x>] [--repo <r>] [--project <p> \| --all]` | Syncs, then prints the results as in Output for agents |
+| `new --title <t> --description <d> --tag <t>... [--meta <k>=<v>]... [--file <f>] [--project <p>]` | Picks an ID unused in every scope, writes the note in the resolved scope, prints its path and scope, syncs |
+| `find [<query>...] [--date <d>] [--tag <t>]... [--meta <k>[=<v>]]... [--links-to <x>] [--repo <r>] [--project <p> \| --all]` | Syncs, then prints the results as in Output for agents |
 | `where` | Syncs, then prints the overview above |
 | `file <project> [<repo> \| @<branch> \| <path>]` | See Filing |
 | `sync` | Tidy, file, commit, merge, push |
 | `check` | Every check over the whole archive; nonzero exit on problems |
 | `summarize` | Writes every due summary; see Summaries |
-| `--help`, `--version` | Usage with the labels' meanings; version |
+| `--help`, `--version` | Usage with the tag set's meanings; version |
 
 `find` details:
 - `--date` takes a local day, month or year, `2026-12-03`, `2026-12` or `2026`, or a range of them, `2026-12-01..2026-12-05`, with either end left open. Days are inclusive; without `--date`, every date.
-- A repeated `--label`, `--tag` or `--meta` means all of them.
+- `--tag` matches front matter tags and hashtags, nested ones included, without case.
+- A repeated `--tag` or `--meta` means all of them.
 - `--repo` takes an entry or pattern. Without `@<branch>` it matches every branch.
 - Words after `find` join into one query, so `find menus picom` and `find "menus picom"` are the same.
 - Without a query, `find` lists every matching note, newest first. A query ranks them, as described under Index.
@@ -405,7 +405,7 @@ The Markdown files are the only source of truth. Everything else the CLI keeps i
 
 **Contents of `index.db`**, per Markdown file in any scope:
 - path, scope, kind (zettel, summary or topic), ID and UTC time, size, modification time, and the LF-normalized Git blob hash that summaries record;
-- `title`, `description`, `labels`, `repo` split into repository and branch, tags from front matter and body in lower case, and `metadata` as JSON, queried with SQLite's JSON functions;
+- `title`, `description`, `repo` split into repository and branch, tags in lower case, each marked as front matter or hashtag, and `metadata` as JSON, queried with SQLite's JSON functions;
 - links with their raw target, heading, block and embed flag, and the file's headings and block IDs;
 - every suffix of the file's path at a `/`, so a bare or partial link resolves with one lookup. Links are resolved at query time, so a new file that makes a name ambiguous needs no reparse of the notes linking to it;
 - an FTS5 table of title, description and body;
@@ -461,13 +461,13 @@ Under the archive lock, `sync`:
 
 1. Sets up Git as in Never block.
 2. Tidies notes and summaries changed since the last commit. Only strict parts and the file's encoding change:
-   - front matter in the order of the key table, with `labels` and `tags` as one-line arrays and kept editor and `keys` keys after them;
+   - front matter in the order of the key table, with `tags` as a one-line array in the set's order and kept editor and `keys` keys after them;
    - LF endings and one final newline;
    - redaction of recognizable credentials.
 
    The body is otherwise untouched. Trailing spaces stay, because two of them are a Markdown line break. It warns about:
    - zettels or summaries without a title or description, titles over 80 and descriptions over 200 characters;
-   - zettels without labels and labels outside the set;
+   - zettels without front matter tags, and front matter values outside the tag set;
    - top-level keys outside the allowed ones;
    - notes whose name or folder is not a UTC ID;
    - lint findings.
@@ -507,29 +507,29 @@ A summarizer that fails, times out or gives a reply without the fields leaves th
 - Pass `--project <name>` only when the note belongs to a different project than the current directory's, or when the user names one. It must be an existing project or `inbox`.
 - When `new` or `where` suggests filing, show the suggestion to the user, and run `zettel file` after they agree, or `zettel file inbox` when they want the repository left unfiled.
 - Write `--title` as a short, specific statement of the note's point and `--description` as a one-line summary of the note, with the cause, outcome or context the title leaves out; the skill gives the table of weak and good titles above.
-- Choose labels, tags, links and metadata with this guide, which the skill holds:
+- Choose tags, hashtags, links and metadata with this guide, which the skill holds:
 
   ```
-  Label (--label, required, fixed set) says what kind of statement the note makes:
+  Tag (--tag, required, fixed set) says what kind of statement the note makes:
     decision   a choice and its reason        discovery  a cause or behaviour found
     problem    something broken or blocking   question   open, unanswered
     idea       proposed, not decided          reference  facts to look up again: commands, setups
     progress   where work stands: what is done, what is next
     A fixed bug is problem + discovery. Finished work with nothing learned is progress.
-  Tag (#word in the body) says what the note is about: a subject you would search by.
-    Reuse the tags `zettel where` lists. Never write a label as a hashtag.
+  Hashtag (#word in the body) says what the note is about: a subject you would search by.
+    Reuse the hashtags `zettel where` lists. Pass the set's names with --tag, not as hashtags.
   Wikilink points at one specific note or topic: [[<id>]] or [[topic-name]].
   Metadata (--meta key=value) is a fact with a value you would filter on: ticket=42.
-    If it has no value, it is a tag. Reuse the keys `zettel where` lists.
+    If it has no value, it is a hashtag. Reuse the keys `zettel where` lists.
   To correct a note, edit its file and run `zettel sync`. Do not write a second note.
   ```
-- Use hashtags, wikilinks and `--meta` wherever they help. The skill names no tags or keys to use, and follows the lint rules `zettel where` prints.
+- Use hashtags, wikilinks and `--meta` wherever they help. The skill names no hashtags or keys to use, and follows the lint rules `zettel where` prints.
 - Write links as a bare note ID, or as the full path from the archive root when a name is not unique, so they resolve alike in Obsidian and Foam.
 - When a notice says summaries are due, run `zettel summarize`, in the background where possible.
 
 `zettel-search`:
 - Run `zettel where` and read the latest summary and recent notes it lists.
-- Use `zettel find` with filters for dates, labels, tags, metadata, backlinks and repositories, and with a query for words and meaning. `find <id>` gives notes like that one.
+- Use `zettel find` with filters for dates, tags, metadata, backlinks and repositories, and with a query for words and meaning. `find <id>` gives notes like that one.
 - Quote phrases that must appear, and check the `query:` line. The skill gives the form for each shell: `zettel find '"class_g" blur'` in Bash and PowerShell 7, `zettel find '\"class_g\" blur'` in Windows PowerShell 5.1. Grep works too.
 - Read results by joining the archive folder and the printed path.
 - Widen to other projects and the inbox.
@@ -551,11 +551,13 @@ A document, `docs/migrating-vaults.md`, replaces the migrate skill. It covers:
 - [A mistyped `ZETTEL_HOME` creates a second archive] → the one-time creation message.
 - [A mistyped `--project`] → it fails and lists the closest names; only `zettel file` creates projects, with the similar-name warning.
 - [A broad pattern claims repositories meant for another project] → exact and branch entries win over patterns. Equal matches go to the inbox with a warning.
-- [Obsidian turns one-line `labels` and `tags` into block lists when a property is edited in its Properties view] → block lists are read, and the next sync puts them back on one line; only the edited note changes.
+- [Obsidian turns one-line `tags` into a block list when a property is edited in its Properties view] → block lists are read, and the next sync puts them back on one line; only the edited note changes.
+- [The tag set shares the editors' tag pane with subject hashtags, and `#idea` in a body is the same tag as front matter `idea`] → this is how both editors treat tags, and it lets them filter by the set; the skill keeps the set's names out of bodies, and `new` keeps front matter strict.
+- [A subject added as a tag in Obsidian's Properties view lands in front matter `tags`] → `sync` warns and `check` reports it; subjects belong in the body as hashtags.
 - [`repo` on most notes adds noise] → one short line that makes regrouping and repository search possible.
 - [Keys from other tools land at the top level] → Obsidian's own keys are kept, the user lists others in `keys`, and the rest are reported, never moved or deleted.
 - [Obsidian rewrites front matter and drops nested `metadata`] → release task 8.2 edits another property in Obsidian and confirms `metadata` stays.
-- [Free tags and metadata keys drift, such as `#ssh` and `#SSH-keys`] → tags compare without case, agents see existing names in the archive, and the user can restrict both in `zettel.toml`.
+- [Hashtags and metadata keys drift, such as `#ssh` and `#SSH-keys`] → tags compare without case, agents see existing names in the archive, and the user can restrict both in `zettel.toml`.
 - [Broken links go unreported by default] → the user turns on `links` in `zettel.toml`; links are user-built.
 - [Sibling scan in a large folder] → only `.git/config` files are read, and the scan only runs on the inbox path.
 - [Union merge duplicates a `project.toml` entry] → loading ignores duplicates; `check` reports invalid TOML.
@@ -570,7 +572,7 @@ A document, `docs/migrating-vaults.md`, replaces the migrate skill. It covers:
 - [Two one-line fields drift apart when one is edited by hand] → both sit next to each other in the front matter, and summaries are rewritten whenever a note changes.
 - [Shells drop quotes in arguments] → `find` prints how it read the query, and the skill gives each shell's form.
 - [Reads miss a note pushed seconds ago from another machine] → reads fetch at most once a minute; writes always fetch.
-- [Converted v0.3 notes have no titles, and notes tagged only `#correction` have no labels] → `check` lists them, and release task 8.4 has an agent write them.
+- [Converted v0.3 notes have no titles, and notes tagged only `#correction` have no front matter tags] → `check` lists them, and release task 8.4 has an agent write them.
 - [The index answers from stale data] → every command reconciles first and rechecks same-second edits by hash; tests compare every query with and without the index.
 - [SQLite is a large dependency] → a pure-Go driver keeps cross-compiled releases; the binary grows by several MB.
 - [Static embeddings are weaker than transformer models] → queries fuse them with BM25, quoted phrases stay exact, and task 3.1 tries them on the user's archive. A larger Model2Vec model is a drop-in change.
@@ -580,7 +582,7 @@ A document, `docs/migrating-vaults.md`, replaces the migrate skill. It covers:
 ## Migration Plan
 
 1. Release 0.4.0 and install it on both machines.
-2. Move the archive's root `zettels/` and `summaries/` into `inbox/`. The first `sync` adds the new `.gitattributes` and `.gitignore` lines and converts the notes to front matter. An agent then writes the titles and labels `check` lists as missing.
+2. Move the archive's root `zettels/` and `summaries/` into `inbox/`. The first `sync` adds the new `.gitattributes` and `.gitignore` lines and converts the notes to front matter. An agent then writes the titles and tags `check` lists as missing.
 3. Run `zettel file` in agent-zettelkasten, steam-twill, dotfiles and qhostty-deb, choosing project names with the user. Then move their existing notes, which have no `repo` key, by hand.
 4. Choose with the user which vaults to migrate and into which scopes, then migrate them with the document.
 5. Rollback: move `inbox/` back to the root. 0.3.1 reports front matter notes in `check` and ignores project folders; the files stay intact.

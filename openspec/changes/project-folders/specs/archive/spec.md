@@ -1,11 +1,11 @@
 ## ADDED Requirements
 
 ### Requirement: Note format
-A note SHALL be `zettels/<yyyy>/<mm>/<dd>/<id>.md` in a scope, its ID its UTC time to the millisecond as `yyyymmddThhmmssSSSZ`, and SHALL start with YAML front matter whose keys are `title`, `description`, `labels`, `repo`, `tags` and `metadata`, in that order, then Obsidian's `aliases` and `cssclasses` and the `keys` listed in `zettel.toml`, kept as written, then a blank line and the body. `sync` SHALL warn and `check` SHALL report any other top-level key, and the CLI MUST NOT move it.
+A note SHALL be `zettels/<yyyy>/<mm>/<dd>/<id>.md` in a scope, its ID its UTC time to the millisecond as `yyyymmddThhmmssSSSZ`, and SHALL start with YAML front matter whose keys are `title`, `description`, `tags`, `repo` and `metadata`, in that order, then Obsidian's `aliases` and `cssclasses` and the `keys` listed in `zettel.toml`, kept as written, then a blank line and the body. `sync` SHALL warn and `check` SHALL report any other top-level key, and the CLI MUST NOT move it.
 
 #### Scenario: Old header form
 - **WHEN** a changed note starts with `summary: <text>` and a `---` line and its body ends with `#decision #checkpoint #correction`
-- **THEN** `zettel sync` rewrites it into front matter with that text as `description`, `labels: [decision, progress]`, and the rest of the body with `#correction` kept, and warns that it has no `title`
+- **THEN** `zettel sync` rewrites it into front matter with that text as `description`, `tags: [decision, progress]`, and the rest of the body with `#correction` kept, and warns that it has no `title`
 
 #### Scenario: Editor key kept
 - **WHEN** a changed note has a top-level `aliases: [ssh fix]`
@@ -39,7 +39,7 @@ Zettels and summaries SHALL have a one-line `title`, a short statement of the no
 - **THEN** `zettel check` reports it and exits nonzero
 
 ### Requirement: User-built content
-The Markdown of notes, topics and summaries, including hashtags and wikilinks, the names in `tags`, and everything in `metadata` SHALL be user-built. The CLI MUST NOT change them, except to redact credentials and convert the v0.3 form, MUST NOT suggest tags, link targets or metadata keys, and SHALL report nothing about them beyond their syntax unless a lint rule in `zettel.toml` asks.
+The Markdown of notes, topics and summaries, including hashtags and wikilinks, and everything in `metadata` SHALL be user-built. The CLI MUST NOT change them, except to redact credentials and convert the v0.3 form, MUST NOT suggest hashtags, link targets or metadata keys, and SHALL report nothing about them beyond their syntax unless a lint rule in `zettel.toml` asks.
 
 #### Scenario: Hard line break kept
 - **WHEN** a changed note has a line ending in two spaces
@@ -49,55 +49,55 @@ The Markdown of notes, topics and summaries, including hashtags and wikilinks, t
 - **WHEN** a note in `desktop` links to `[[2026-12-03]]`, that day has summaries in `desktop` and `inbox`, and `zettel.toml` has no `links` rule
 - **THEN** `zettel sync` leaves the link unchanged and reports nothing
 
-### Requirement: Labels
-Front matter `labels` SHALL hold values from the fixed, unconfigurable set `decision`, `discovery`, `problem`, `question`, `idea`, `reference`, `progress`, each with a built-in one-line meaning. Zettels SHALL have at least one, topics MAY, summaries none. `new` SHALL require `--label` and reject other values; `sync` SHALL warn and `check` SHALL report a zettel without labels or with others. Hashtags MUST NOT be read as labels, nor labels as tags.
+### Requirement: Front matter tags
+Front matter `tags` on a zettel SHALL hold one or more values from the fixed, unconfigurable tag set `decision`, `discovery`, `problem`, `question`, `idea`, `reference`, `progress`, each with a built-in one-line meaning. Summaries SHALL have none, and topics' front matter is free. `new` SHALL require `--tag` and reject other values; `sync` SHALL warn and `check` SHALL report a zettel without front matter tags or with others. Hashtags MUST NOT count as front matter tags.
 
-#### Scenario: Labelled note
-- **WHEN** an agent runs `zettel new` with `--label problem --label decision`
-- **THEN** the front matter holds `labels: [decision, problem]`
+#### Scenario: Tagged note
+- **WHEN** an agent runs `zettel new` with `--tag problem --tag decision`
+- **THEN** the front matter holds `tags: [decision, problem]`
 
-#### Scenario: Label outside the set
-- **WHEN** an agent runs `zettel new` with `--label decisions`
-- **THEN** no note is written, the command exits nonzero and lists the set with each label's meaning
+#### Scenario: Value outside the set
+- **WHEN** an agent runs `zettel new` with `--tag decisions`
+- **THEN** no note is written, the command exits nonzero and lists the set with each value's meaning
 
-#### Scenario: No label
-- **WHEN** an agent runs `zettel new` without `--label`
+#### Scenario: Subject passed as a tag
+- **WHEN** an agent runs `zettel new` with `--tag decision --tag steam`
+- **THEN** no note is written, the command exits nonzero, lists the set and says to write `#steam` in the body
+
+#### Scenario: No tag
+- **WHEN** an agent runs `zettel new` without `--tag`
 - **THEN** no note is written, the command exits nonzero and lists the set
 
-#### Scenario: Hand-written zettel without labels
-- **WHEN** a changed zettel has no `labels`
+#### Scenario: Hand-written zettel with only hashtags
+- **WHEN** a changed zettel has no front matter `tags` and `#decision` in its body
 - **THEN** `zettel sync` commits it and warns, and `zettel check` reports it
 
-#### Scenario: Hashtag with a label's name
-- **WHEN** a note has `labels: [idea]` and its body contains `#decision`
-- **THEN** `zettel find --label decision` does not list it and `zettel find --tag decision` does
+#### Scenario: Subject added in Obsidian
+- **WHEN** a changed zettel has `tags: [decision, steam]`
+- **THEN** `zettel sync` keeps both values and warns about `steam`, and `zettel check` reports it
 
-#### Scenario: Labels on a topic
-- **WHEN** a topic file has `labels: [reference]` in its front matter
-- **THEN** the CLI reads it and reports nothing
+#### Scenario: Topic tags
+- **WHEN** a topic file has `tags: [draft, steam]` in its front matter
+- **THEN** nothing is reported
 
-#### Scenario: Topic label outside the set
-- **WHEN** a topic file has `labels: [draft]`
-- **THEN** `zettel check` reports `draft` and lists the set
+### Requirement: Front matter tag format
+The CLI SHALL write front matter `tags` on one line as a YAML flow array, `[a, b]`, with the set's values in its order and each once, and any other values after them as written. It SHALL also read a comma-separated string, a single value and a block list, and `zettel sync` SHALL rewrite them in changed zettels into that form. `zettel check` SHALL report `tags` when it is a mapping or holds items that are not plain strings.
 
-### Requirement: Label format
-The CLI SHALL write `labels` and `tags` on one line as YAML flow arrays, `[a, b]`, with labels in the set's order and each once. It SHALL also read a comma-separated string, a single value and a block list, and `zettel sync` SHALL rewrite them in changed notes into that form. `zettel check` SHALL report either key when it is a mapping or holds items that are not plain strings.
-
-#### Scenario: Comma-separated labels
-- **WHEN** a changed note has `labels: decision, problem`
-- **THEN** `zettel find --label problem` lists it and `zettel sync` rewrites the value to `[decision, problem]`
+#### Scenario: Comma-separated tags
+- **WHEN** a changed zettel has `tags: decision, problem`, as Foam writes them
+- **THEN** `zettel find --tag problem` lists it and `zettel sync` rewrites the value to `[decision, problem]`
 
 #### Scenario: Block list from Obsidian
-- **WHEN** a changed note has `labels` as a block list of `decision` and `idea`
-- **THEN** both labels are read and `zettel sync` rewrites the value to `[decision, idea]`
+- **WHEN** a changed zettel has `tags` as a block list of `decision` and `idea`
+- **THEN** both are read and `zettel sync` rewrites the value to `[decision, idea]`
 
-#### Scenario: Labels out of order
-- **WHEN** a changed note has `labels: [problem, decision, problem]`
+#### Scenario: Tags out of order
+- **WHEN** a changed zettel has `tags: [problem, decision, problem]`
 - **THEN** `zettel sync` rewrites the value to `[decision, problem]`
 
-#### Scenario: Labels that are not strings
-- **WHEN** a note has `labels: {kind: decision}`
-- **THEN** `zettel check` reports that `labels` must be a list of labels
+#### Scenario: Tags that are not strings
+- **WHEN** a zettel has `tags: {kind: decision}`
+- **THEN** `zettel check` reports that `tags` must be a list of names
 
 ### Requirement: Repo key
 `zettel new` SHALL add `repo` when the current directory is in a Git repository with a remote, unless the repository's entries or paths resolve it to a scope other than the note's: the normalized remote that matched a scope, else `origin`, else the first remote, then `@` and the current branch, left out on a detached HEAD. A `repo` value SHALL have the form of a project entry without patterns, split into repository and branch at its first `@`.
@@ -115,8 +115,8 @@ The CLI SHALL write `labels` and `tags` on one line as YAML flow arrays, `[a, b]
 - **THEN** the front matter holds `repo: github.com/kxress/x@feature/icons`, which the entry `github.com/kxress/x@feature/*` matches
 
 #### Scenario: Folder without Git
-- **WHEN** an agent creates a note with `--label idea` in a folder that is not in a repository
-- **THEN** the front matter holds only `title`, `description` and `labels`
+- **WHEN** an agent creates a note with `--tag idea` in a folder that is not in a repository
+- **THEN** the front matter holds only `title`, `description` and `tags`
 
 #### Scenario: Note sent to another scope
 - **WHEN** an agent in a clone of `github.com/kxress/dotfiles`, which resolves to project `dotfiles`, runs `zettel new --project inbox`
@@ -156,10 +156,10 @@ The CLI SHALL read front matter, links and tags with a CommonMark parser and MUS
 - **WHEN** a note has `` `[[missing]]` ``
 - **THEN** no link is found and nothing is reported
 
-### Requirement: Tags
-A tag SHALL follow Obsidian's syntax, which Foam also reads: `#` and a name of letters, digits, emoji, `_`, `-` and `/`, with a non-digit, no spaces, `/` for nesting, compared without case. Front matter `tags` SHALL hold names without `#`. Tags are user-built: any tag SHALL be accepted without a warning unless a lint rule restricts tags.
+### Requirement: Hashtags
+A hashtag SHALL follow Obsidian's syntax, which Foam also reads: `#` and a name of letters, digits, emoji, `_`, `-` and `/`, with a non-digit, no spaces, `/` for nesting, compared without case. Hashtags are user-built: any SHALL be accepted without a warning unless a lint rule restricts them. `zettel find --tag` SHALL match front matter tags and hashtags alike, as Obsidian and Foam do.
 
-#### Scenario: Free tag
+#### Scenario: Free hashtag
 - **WHEN** a changed note contains `#steam-icons`
 - **THEN** the tag is found and nothing is reported
 
@@ -175,9 +175,9 @@ A tag SHALL follow Obsidian's syntax, which Foam also reads: `#` and a name of l
 - **WHEN** a note contains `#Steam/icons`
 - **THEN** `zettel find --tag steam` lists the note
 
-#### Scenario: Foam tag string
-- **WHEN** a changed note has `tags: steam, ssh` in its front matter
-- **THEN** both tags are found and `zettel sync` rewrites the value to `[steam, ssh]`
+#### Scenario: Hashtag with a name from the set
+- **WHEN** a zettel has `tags: [idea]` and its body contains `#decision`
+- **THEN** `zettel find --tag decision` lists it and nothing is reported
 
 ### Requirement: Links
 The CLI SHALL read `[[x]]` with optional `#Heading`, `#^block` and `|text`, and `![[x]]` embeds. A target starting with `/` or with `./` or `../` SHALL be a path from the archive root or from the note; any other SHALL resolve to the one file whose root path ends with it at a `/`, ignoring case and with `.md` optional, else to a folder with `index.md` or `README.md`. Broken and ambiguous links and missing headings and blocks SHALL be reported only under the `links` lint rule.
@@ -214,9 +214,9 @@ Links the CLI writes SHALL be a bare name when it is unique in the archive, othe
 - **THEN** the summary links that day as `[[desktop/summaries/daily/2026/12/2026-12-03]]`
 
 ### Requirement: Lint rules
-An optional synced `zettel.toml` at the archive root MAY hold `keys` and a `[lint]` table with `tags`, the allowed tags, each also allowing the tags nested under it, compared without case; `metadata`, the allowed top-level `metadata` keys; and `links = true`. A missing rule SHALL leave that content free. `new` and `sync` SHALL warn about findings and still save; `check` SHALL report them. Any other key, including one for a strict field, SHALL make the file invalid.
+An optional synced `zettel.toml` at the archive root MAY hold `keys` and a `[lint]` table with `tags`, the allowed hashtags, each also allowing those nested under it, compared without case, the tag set always allowed; `metadata`, the allowed top-level `metadata` keys; and `links = true`. A missing rule SHALL leave that content free. `new` and `sync` SHALL warn about findings and still save; `check` SHALL report them. Any other key SHALL make the file invalid.
 
-#### Scenario: Tag outside the set
+#### Scenario: Hashtag outside the rule
 - **WHEN** `zettel.toml` has `tags = ["steam", "ssh"]` and an agent writes a note with `#git`
 - **THEN** `zettel new` writes the note, exits zero, and warns about `#git` with the allowed tags
 
@@ -233,11 +233,15 @@ An optional synced `zettel.toml` at the archive root MAY hold `keys` and a `[lin
 - **THEN** `zettel check` reports `priority` with the allowed keys and exits nonzero
 
 #### Scenario: Rule for a strict field
-- **WHEN** `zettel.toml` has `labels = ["draft"]` under `[lint]`
-- **THEN** `zettel check` reports the file as invalid, and the label set is unchanged
+- **WHEN** `zettel.toml` has `repo = ["github.com/kxress/*"]` under `[lint]`
+- **THEN** `zettel check` reports the file as invalid
+
+#### Scenario: Rule does not extend the tag set
+- **WHEN** `zettel.toml` has `tags = ["draft"]` and a zettel has `tags: [draft]` in its front matter
+- **THEN** `zettel check` reports `draft` as outside the tag set
 
 ### Requirement: Search
-`zettel find` SHALL accept, combined with `--date` and scope: `--label` and `--tag`, repeatable with all required, tags ignoring case and including nested ones; `--meta <key>[=<value>]`, repeatable, matching a `metadata` key, nested at `.`, whose value or one of its list items equals the value; `--links-to <target>`, resolved like a link; and `--repo <entry>`, matching a note's `repo` like a project entry.
+`zettel find` SHALL accept, combined with `--date` and scope: `--tag`, repeatable with all required, matching front matter tags and hashtags without case and including nested ones; `--meta <key>[=<value>]`, repeatable, matching a `metadata` key, nested at `.`, whose value or one of its list items equals the value; `--links-to <target>`, resolved like a link; and `--repo <entry>`, matching a note's `repo` like a project entry.
 
 #### Scenario: Backlinks across projects
 - **WHEN** an agent runs `zettel find --all --links-to 20261203T155100123Z`
@@ -306,19 +310,19 @@ Without a query, `zettel find` SHALL list every matching note, newest first. A q
 - **THEN** the command exits nonzero and says no note has it
 
 ### Requirement: Help
-`zettel --help` and `zettel <command> --help` SHALL print the usage, and the labels with their meanings, and exit zero.
+`zettel --help` and `zettel <command> --help` SHALL print the usage, and the tag set with its meanings, and exit zero.
 
-#### Scenario: Agent unsure of the labels
+#### Scenario: Agent unsure of the tags
 - **WHEN** an agent runs `zettel new --help`
-- **THEN** it sees the flags of `new` and each label with its one-line meaning
+- **THEN** it sees the flags of `new` and each value of the tag set with its one-line meaning
 
 ## MODIFIED Requirements
 
 ### Requirement: Note creation
-`zettel new` SHALL read a UTF-8 Markdown body from stdin, or from `--file <path>`, write a note in the resolved scope under an ID unused in every scope, print its absolute path, the scope and why it was chosen, and sync. It SHALL fail only for a missing, empty or multi-line title or description, an empty body, a missing `--label` or one outside the set, a `--meta` without `=` or whose value is not one line of YAML, or a `--project` naming no scope. Lint findings MUST NOT fail it.
+`zettel new` SHALL read a UTF-8 Markdown body from stdin, or from `--file <path>`, write a note in the resolved scope under an ID unused in every scope, print its absolute path, the scope and why it was chosen, and sync. It SHALL fail only for a missing, empty or multi-line title or description, an empty body, a missing `--tag` or one outside the tag set, a `--meta` without `=` or whose value is not one line of YAML, or a `--project` naming no scope. Lint findings MUST NOT fail it.
 
 #### Scenario: Note written
-- **WHEN** an agent runs the command with a one-line title, description and label, and a body
+- **WHEN** an agent runs the command with a one-line title, description and tag, and a body
 - **THEN** the file holds front matter with them, then the body, and the command prints its path and its scope with the matching entry or path
 
 #### Scenario: Simultaneous writers
@@ -352,7 +356,7 @@ Without a query, `zettel find` SHALL list every matching note, newest first. A q
 - **THEN** the key is replaced before the commit and a warning is printed
 
 ### Requirement: Locating notes
-`zettel where` SHALL print the archive folder; the resolved scope, its folder and why it was chosen; its repositories and local paths; its latest monthly summary; the path, title and description of its five latest notes; the labels with their meanings; up to 30 of its most used tags and `metadata` keys; any lint rules; and, when resolution fell through to the inbox, the suggestions.
+`zettel where` SHALL print the archive folder; the resolved scope, its folder and why it was chosen; its repositories and local paths; its latest monthly summary; the path, title and description of its five latest notes; the tag set with its meanings; up to 30 of its most used hashtags and `metadata` keys; any lint rules; and, when resolution fell through to the inbox, the suggestions.
 
 #### Scenario: Agent searches the archive
 - **WHEN** an agent runs `zettel where` in a mapped repository
@@ -370,7 +374,7 @@ The CLI SHALL accept direct edits to, hand-written notes in, and moves of notes 
 - **THEN** the edit is committed and its daily summary is due again
 
 ### Requirement: Offline check
-`zettel check` SHALL report, over every scope and without changing the archive's files or using the network: notes whose name, folder or front matter is wrong, including top-level keys outside the allowed ones, zettels without labels and values outside the label set; lint findings; missing or stale summaries; invalid or reserved folder names; invalid project config or `zettel.toml`; and missing `.gitattributes` or `.gitignore` lines. It SHALL exit nonzero when it finds any.
+`zettel check` SHALL report, over every scope and without changing the archive's files or using the network: notes whose name, folder or front matter is wrong, including top-level keys outside the allowed ones, zettels without front matter tags and values outside the tag set; lint findings; missing or stale summaries; invalid or reserved folder names; invalid project config or `zettel.toml`; and missing `.gitattributes` or `.gitignore` lines. It SHALL exit nonzero when it finds any.
 
 #### Scenario: Problem found
 - **WHEN** a note has no description

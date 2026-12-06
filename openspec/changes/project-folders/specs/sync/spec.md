@@ -15,11 +15,11 @@ The CLI SHALL save notes and exit zero when the archive has no remote, the remot
 - **THEN** it is committed and nothing is printed about pushing
 
 ### Requirement: Tidy changed notes
-`zettel sync` SHALL, before committing, tidy only the strict parts of notes and summaries changed since the last commit: front matter key order and value forms, LF endings, one final newline and credential redaction. It MUST NOT otherwise change bodies, `metadata` or other keys. It SHALL warn about missing titles, descriptions or labels, unknown labels, long titles or descriptions, top-level keys outside the allowed ones, lint findings, and notes whose name or folder is not a UTC ID.
+`zettel sync` SHALL, before committing, tidy only the strict parts of notes and summaries changed since the last commit: front matter key order and value forms, LF endings, one final newline and credential redaction. It MUST NOT otherwise change bodies, `metadata` or other keys. It SHALL warn about missing titles, descriptions or front matter tags, values outside the tag set, long titles or descriptions, unknown top-level keys, lint findings, and names or folders that are not UTC IDs.
 
 #### Scenario: Hand-written note
-- **WHEN** an agent writes a note with CRLF endings, a line ending in two spaces and `labels` as a block list, and runs `zettel sync`
-- **THEN** the committed file has LF endings, `labels` on one line and both trailing spaces kept
+- **WHEN** an agent writes a note with CRLF endings, a line ending in two spaces and `tags` as a block list, and runs `zettel sync`
+- **THEN** the committed file has LF endings, `tags` on one line and both trailing spaces kept
 
 ### Requirement: Reads see other machines
 `zettel find` and `zettel where` SHALL sync before reading, fetching only when the last fetch, judged by `.git/FETCH_HEAD`, is over a minute old, and SHALL warn and use the local copy when that fails. Commands that write SHALL always fetch.
