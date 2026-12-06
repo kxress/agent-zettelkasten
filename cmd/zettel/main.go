@@ -122,8 +122,9 @@ func run(command string, args []string) error {
 		warn(a.sync())
 		notice()
 	case "sync":
+		// Never blocks: local work is committed, and the reason is a warning.
 		if err := a.sync(); err != nil {
-			return err
+			fmt.Fprintln(os.Stderr, "zettel: warning: not synced:", err)
 		}
 		notice()
 	case "check":

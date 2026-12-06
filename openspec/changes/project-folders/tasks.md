@@ -32,7 +32,7 @@
 - [x] 5.4 Link titles: set the text of every wikilink resolving to a zettel to its title, cleaned of `[`, `]`, `|` and backticks (`<title> > <heading>` for heading links, each heading for nested ones, the title for block links), replacing other text; `\|` as the separator in table cells; skip embeds, links within a note, links to summaries, topics and other files, missing IDs and zettels without a title; tests for a new note, a title edited by hand, a title arriving in a merge, custom text, a table cell, a link in code, each skipped case, a second sync changing nothing, and the same output with the index deleted; the merge case is tested with sync in 8.8
 - [x] 5.5 `zettel.toml`: `keys`, and `[lint]` with `tags` (hashtags only, the tag set always allowed, nested allowed, case-insensitive), `metadata` and `links`; invalid for unknown keys and strict fields; findings as warnings in `new`/`sync`, reports in `check`, rules printed by `where`; `new`/`sync` warnings and `where` come with those commands
 - [x] 5.6 Compatibility fixture vault covering the cases in Obsidian's and Foam's docs: `#1984`, `#y1984`, nested tags, one-line front matter `tags` listed with the hashtags in both editors' tag panes, nested `metadata`, `aliases`, code, URLs, `[[x#Heading#Sub]]`, `[[x#^block]]`, `[[id|title]]`, `[[id#Heading|title > Heading]]`, `[[id\|title]]` in a table, `![[x]]`, `[[/x]]`, `[[../x]]`, suffixes, folder index, ambiguous names
-- [ ] 5.7 Tests: user-built content untouched by tidy (hard line breaks, link targets, `metadata` order and comments, kept and unknown keys), no reports without `zettel.toml`, each lint rule, a strict-field lint rule rejected, a `tags` rule not extending the tag set (all but the tidy cases are done; those wait for tidy in section 8)
+- [x] 5.7 Tests: user-built content untouched by tidy (hard line breaks, link targets, `metadata` order and comments, kept and unknown keys), no reports without `zettel.toml`, each lint rule, a strict-field lint rule rejected, a `tags` rule not extending the tag set
 
 ## 6. Search
 
@@ -55,14 +55,14 @@
 
 ## 8. Sync
 
-- [ ] 8.1 Implicit setup: folder, `git init -b master`, `.gitattributes` lines (LF, `merge=union` for `*/zettels/**`, `*/topics/**` and `*/project.toml`) and the `.gitignore` line, creation message
-- [ ] 8.2 Never block: no remote, unreachable remote, conflicts and ambiguous projects warn and exit zero
-- [ ] 8.3 Tidy only the strict parts of changed notes and summaries: front matter order and forms, LF, final newline, redaction; bodies, `metadata` and other keys untouched; warn on missing front matter tags or values outside the set, unknown keys, lint findings and placement; then link titles across the archive
-- [ ] 8.4 File inbox notes whose `repo` resolves to a project
-- [ ] 8.5 Union merge of notes, topics and `project.toml`; upstream side for summary conflicts in every scope; abort for anything else
-- [ ] 8.6 After a merge that brought changes, tidy, set link titles and file inbox notes for what it brought, and commit before pushing; push retries go back to the fetch
-- [ ] 8.7 Reads fetch only when `.git/FETCH_HEAD` is over a minute old; writes always fetch
-- [ ] 8.8 Tests: fresh folder, no remote, hand-written CRLF note, old header conversion, pasted key redacted, project summary conflict, topic conflict, a title changed on another machine reaching linking notes before the push, a strict key left twice by a union merge, two machines adding entries, mapping from another machine filing inbox notes, five reads in a minute
+- [x] 8.1 Implicit setup: folder, `git init -b master`, `.gitattributes` lines (LF, `merge=union` for `*/zettels/**`, `*/topics/**` and `*/project.toml`) and the `.gitignore` line, creation message
+- [x] 8.2 Never block: no remote, unreachable remote, conflicts and ambiguous projects warn and exit zero
+- [x] 8.3 Tidy only the strict parts of changed notes and summaries: front matter order and forms, LF, final newline, redaction; bodies, `metadata` and other keys untouched; warn on missing front matter tags or values outside the set, unknown keys, lint findings and placement; then link titles across the archive
+- [x] 8.4 File inbox notes whose `repo` resolves to a project
+- [x] 8.5 Union merge of notes, topics and `project.toml`; upstream side for summary conflicts in every scope; abort for anything else
+- [x] 8.6 After a merge that brought changes, tidy, set link titles and file inbox notes for what it brought, and commit before pushing; push retries go back to the fetch
+- [x] 8.7 Reads fetch only when `.git/FETCH_HEAD` is over a minute old; writes always fetch
+- [x] 8.8 Tests: fresh folder, no remote, hand-written CRLF note, old header conversion, pasted key redacted, project summary conflict, topic conflict, a title changed on another machine reaching linking notes before the push, a strict key left twice by a union merge, two machines adding entries, mapping from another machine filing inbox notes, five reads in a minute
 
 ## 9. Commands
 

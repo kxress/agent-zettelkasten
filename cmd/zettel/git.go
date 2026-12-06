@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -68,18 +69,28 @@ func (a archive) lock() (func(), error) {
 	}
 }
 
-func (a archive) sync() error {
+func (a archive) sync() error { return a.syncWith(false) }
+
+// syncRead is the sync before a read: it fetches only when the last fetch
+// is older than fetchFresh.
+func (a archive) syncRead() error { return a.syncWith(true) }
+
+func (a archive) syncWith(read bool) error {
 	release, err := a.lock()
 	if err != nil {
 		return err
 	}
 	defer release()
-	return a.syncLocked()
+	return a.syncLocked(read)
 }
 
-// syncLocked commits everything, merges the remote branch and pushes. An error
-// never loses work: whatever was committed stays committed.
-func (a archive) syncLocked() error {
+// fetches counts fetches, for tests.
+var fetches atomic.Int64
+
+// syncLocked tidies what changed, commits, merges the remote branch, tidies
+// what the merge brought and pushes. An error never loses work: whatever
+// was committed stays committed.
+func (a archive) syncLocked(read bool) error {
 	if _, err := os.Stat(filepath.Join(a.gitDir, "MERGE_HEAD")); err == nil {
 		return errors.New("a merge is in progress in the archive; finish it with `git commit` or cancel it with `git merge --abort`")
 	}
@@ -97,6 +108,16 @@ func (a archive) syncLocked() error {
 		hasOrigin = hasOrigin || name == "origin"
 	}
 	upstream := "refs/remotes/origin/" + branch
+	if err := a.ensureSetup(); err != nil {
+		return err
+	}
+	changed, err := a.changedFiles()
+	if err != nil {
+		return err
+	}
+	if err := a.tidy(changed, time.Now()); err != nil {
+		return err
+	}
 
 	var lastErr error
 	for attempt := range syncAttempts {
@@ -106,13 +127,15 @@ func (a archive) syncLocked() error {
 		if err := a.commit(); err != nil {
 			return err
 		}
-		if !hasOrigin {
+		if !hasOrigin || (read && attempt == 0 && a.fetchIsFresh(time.Now())) {
 			return nil
 		}
+		fetches.Add(1)
 		if _, err := a.git("fetch", "--quiet", "origin"); err != nil {
 			return err
 		}
 		if _, err := a.git("rev-parse", "--verify", "--quiet", upstream); err == nil {
+			before, _ := a.git("rev-parse", "--verify", "--quiet", "HEAD")
 			retry, err := a.merge(upstream)
 			if err != nil && !retry {
 				return err
@@ -120,6 +143,19 @@ func (a archive) syncLocked() error {
 			if err != nil {
 				lastErr = err
 				continue
+			}
+			after, _ := a.git("rev-parse", "--verify", "--quiet", "HEAD")
+			if before != after {
+				brought, err := a.broughtFiles(strings.TrimSpace(before), strings.TrimSpace(after))
+				if err != nil {
+					return err
+				}
+				if err := a.tidy(brought, time.Now()); err != nil {
+					return err
+				}
+				if err := a.commit(); err != nil {
+					return err
+				}
 			}
 		}
 		if _, err := a.git("rev-parse", "--verify", "--quiet", "HEAD"); err != nil {
@@ -237,13 +273,7 @@ func initArchive(dir, remote string) error {
 			return err
 		}
 	}
-	path := filepath.Join(dir, ".gitattributes")
-	if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
-		if err := os.WriteFile(path, []byte(attributes), 0o644); err != nil {
-			return err
-		}
-	}
-	return nil
+	return a.ensureSetup()
 }
 
 // commitUnlessMerging saves local work when the remote could not be reached.
