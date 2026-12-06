@@ -45,13 +45,13 @@
 
 ## 7. Projects
 
-- [ ] 7.1 Add `github.com/BurntSushi/toml`; load `repos` from `project.toml` and `paths` from `project.local.toml`, in every scope including the inbox, ignoring duplicates; write entries one per line, sorted
-- [ ] 7.2 Remote normalization, `@<branch>` entries and matching `repo` values against entries, with table tests
-- [ ] 7.3 Repository facts from one `git rev-parse` and one `git config` call; main location for normal and bare repositories
-- [ ] 7.4 Resolution order: `--project` naming an existing scope, archive folders, branch entry, exact entry, pattern, deepest path, inbox; inbox entries; ambiguity warning; platform path comparison
-- [ ] 7.5 `--project` errors listing the closest names; project creation only in `zettel file`, with the similar-name warning
-- [ ] 7.6 Suggestions at the last resolution step: notes with the same `repo`, sibling `.git/config` files, owner and name words; suggested name for a new project
-- [ ] 7.7 Tests: main checkout, worktree elsewhere, bare repository with a worktree, branch entry over repository entry, pattern for a new clone, two projects claiming a remote, nested paths, inside the archive, sibling suggestion, repository kept in the inbox, unknown `--project`
+- [x] 7.1 Add `github.com/BurntSushi/toml`; load `repos` from `project.toml` and `paths` from `project.local.toml`, in every scope including the inbox, ignoring duplicates; write entries one per line, sorted
+- [x] 7.2 Remote normalization, `@<branch>` entries and matching `repo` values against entries, with table tests
+- [x] 7.3 Repository facts from one `git rev-parse` and one `git config` call; main location for normal and bare repositories
+- [x] 7.4 Resolution order: `--project` naming an existing scope, archive folders, branch entry, exact entry, pattern, deepest path, inbox; inbox entries; ambiguity warning; platform path comparison
+- [x] 7.5 `--project` errors listing the closest names; project creation only in `zettel file`, with the similar-name warning
+- [x] 7.6 Suggestions at the last resolution step: notes with the same `repo`, sibling `.git/config` files, owner and name words; suggested name for a new project
+- [x] 7.7 Tests: main checkout, worktree elsewhere, bare repository with a worktree, branch entry over repository entry, pattern for a new clone, two projects claiming a remote, nested paths, inside the archive, sibling suggestion, repository kept in the inbox, unknown `--project`
 
 ## 8. Sync
 

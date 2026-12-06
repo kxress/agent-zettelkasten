@@ -33,7 +33,7 @@ func normalizeRemote(remote string) string {
 		m := scpLike.FindStringSubmatch(r)
 		host, path = m[1], m[2]
 	default: // a local path
-		path = filepath.ToSlash(r)
+		path = strings.ReplaceAll(r, `\`, "/") // on every platform, as remotes travel
 	}
 	path = strings.Trim(path, "/")
 	path = strings.TrimSuffix(path, ".git")
