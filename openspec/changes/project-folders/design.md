@@ -56,6 +56,7 @@ The archive has two kinds of content.
   zettel.toml               optional extra front matter keys and lint rules
   inbox/
     project.toml            repositories kept in the inbox (see Filing)
+    topics/<name>.md        allowed; sync and check warn (see below)
     zettels/yyyy/mm/dd/<id>.md
     summaries/daily/yyyy/mm/yyyy-mm-dd.md
     summaries/monthly/yyyy/yyyy-mm.md
@@ -68,7 +69,7 @@ The archive has two kinds of content.
     summaries/...
 ```
 
-A scope is the inbox or a project, and has a folder; note, summary, link and check code takes a scope. Every top-level folder not starting with `.` is a scope, and both config files are optional. Project names match `[a-z0-9][a-z0-9._-]*`. `inbox` is reserved, and so are `zettels`, `summaries` and `topics`, so that `check` catches a v0.3 layout at the root. Renaming a project is a move of its folder. There is one Git repository, one lock and one sync.
+A scope is the inbox or a project, and has a folder; note, summary, link and check code takes a scope. Every top-level folder not starting with `.` is a scope, and both config files are optional. Project names match `[a-z0-9][a-z0-9._-]*`. `inbox` is reserved, and so are `zettels`, `summaries` and `topics`, so that `check` catches a v0.3 layout at the root. Renaming a project is a move of its folder. Every scope has the same layout, so the inbox may hold topics; since the inbox is a holding area, `sync` warns about a new or changed inbox topic and `check` reports inbox topics, suggesting a project, and neither blocks. There is one Git repository, one lock and one sync.
 
 ### Note format
 

@@ -11,7 +11,7 @@
 
 ## 3. Note format
 
-- [ ] 3.1 Add a `scope` type (inbox or project) found from the top-level folders; reserved and invalid names; make note, summary, link, check and search code take a scope
+- [ ] 3.1 Add a `scope` type (inbox or project) found from the top-level folders; reserved and invalid names; the same layout in every scope, inbox topics included, with a warning in `sync` and a report in `check`; make note, summary, link, check and search code take a scope
 - [ ] 3.2 Front matter: read both forms; top-level blocks, with `title`, `description`, `tags` and `repo` generated in that order and quoted by the YAML encoder, then `metadata`, `aliases`, `cssclasses`, `zettel.toml` `keys` and unknown keys copied as written; unknown keys warned and reported, never moved; `title:` and `description:` read as plain lines when the YAML is invalid; a strict key written twice keeps its last value, `tags` combined, with a warning; other repeated keys reported; topics free
 - [ ] 3.3 `repo` key (`<repository>@<branch>`) from the current repository in `new`, left out when the repository resolves to another scope; parsing it at the first `@`
 - [ ] 3.4 `metadata`: a free mapping kept untouched by tidy and `summarize`, redaction only, `check` for non-mappings; `new --meta <k>=<v>` with `.` nesting and one-line YAML values
