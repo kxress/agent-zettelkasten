@@ -156,6 +156,12 @@ As in both editors, text in fenced, indented and inline code and in HTML is neve
 - a link target is split at its first `#`, so `[[x#Heading#Sub]]` links note `x`, heading `Heading`, subheading `Sub`;
 - in a table cell, `\|` separates the target from the text, and the `\` is not part of the target.
 
+Task 2.3 confirmed these with goldmark v1.8.7, `wikilink` v0.6.0 and `hashtag` v0.4.0, and by reading Foam's parser (`foam-core` `markdown-link.ts` and `hashtags.ts`):
+- `hashtag` finds `a#problem` and the `#frag` of a URL; Foam's pattern needs line start or whitespace before `#`, as the CLI will. Both skip `#1984` and keep `#y1984`, and nothing in code or HTML is a link or tag.
+- `wikilink` splits `[[x#Heading#Sub]]` at the last `#`, into target `x#Heading` and fragment `Sub`. Foam splits at the first `#`, with section `Heading#Sub`, so the CLI re-splits at the first `#`.
+- In a table cell, `wikilink` reads `[[id\|title]]` as target `id\` with text `title`. Foam drops the `\`, so `\|` works in both editors. A bare `|` inside a link ends the table cell before `wikilink` sees it, so such a link is not found and is left alone.
+- A link's text node gives its byte range in the source. For `[[id|text]]` that is `text`, which is replaced; for `[[id]]` it is the target, and `|title` is inserted after it. `[[#Heading]]` has an empty target, a link within the note.
+
 **Editing.** The CLI never re-renders Markdown.
 - Front matter is read as top-level blocks, each a key line with its indented lines. The strict keys, `title`, `description`, `tags` and `repo`, are generated, with quoting left to the YAML encoder. `metadata`, kept keys and unknown keys are copied as written, comments included.
 - When the front matter is not valid YAML, such as after a hand edit to `title: Fix: use x`, the `title:` and `description:` lines are read as plain text and written back quoted.
@@ -596,7 +602,7 @@ A document, `docs/migrating-vaults.md`, replaces the migrate skill. It covers:
 - [Two goldmark extensions add dependencies and differ from the editors in places] → both are pure Go and MIT licensed, the CLI corrects the differences listed under Parsing, and task 2.3 checks them first. goldmark follows CommonMark, which hand-written regular expressions do not, especially around code.
 - [Obsidian shows note IDs, not titles] → links to notes show their titles in both editors; for file lists and the graph, Foam shows `title`, and in Obsidian the Front Matter Title community plugin should, which release task 11.2 confirms.
 - [Custom text on a link to a zettel, an Obsidian alias included, is replaced by the title] → the title is the note's name, and the sentence around the link carries anything else. Links to topics and summaries keep their text.
-- [Foam may not read `\|` as the separator in a table cell, as Obsidian does] → task 2.3 checks it before the build, and release task 11.2 in the editor; if Foam does not, links in tables are left alone.
+- [Foam may not read `\|` as the separator in a table cell, as Obsidian does] → task 2.3 found that Foam's parser drops the `\`, and its tests cover links in table cells; release task 11.2 confirms it in the editor.
 - [Union merge interleaves both sides' lines when two machines edit the same lines of a note or topic] → rare for one user, and never blocking matters more; the result is visible in the file and fixed by hand. A title rewrite meeting an edit of the same line elsewhere duplicates that line the same way.
 - [A title change rewrites every note linking to it, and their summaries become due] → titles rarely change once written; the summaries are rewritten in the background, one call per period.
 - [Two one-line fields drift apart when one is edited by hand] → both sit next to each other in the front matter, and summaries are rewritten whenever a note changes.
