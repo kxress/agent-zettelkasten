@@ -145,3 +145,45 @@ func TestEmptyFrontMatter(t *testing.T) {
 }
 
 func desc(s string) frontMatter { return frontMatter{description: s} }
+
+func TestMetadataFlags(t *testing.T) {
+	b, err := metadataBlock([]string{"ticket=42", "source.kind=interview", "source.when=2026-12-03", "labels=[a, b]", "ok=true", "note=Fix: use x", "ticket=43", "empty="})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "metadata:\n" +
+		"  ticket: 43\n" +
+		"  source:\n" +
+		"    kind: interview\n" +
+		"    when: 2026-12-03\n" +
+		"  labels: [a, b]\n" +
+		"  ok: true\n" +
+		"  note: 'Fix: use x'\n" +
+		"  empty:\n"
+	if b.text != want {
+		t.Errorf("block:\n%s\nwant:\n%s", b.text, want)
+	}
+	for _, bad := range [][]string{{"novalue"}, {"a.=1"}, {"a=1", "a.b=2"}, {"a=[1"}} {
+		if _, err := metadataBlock(bad); err == nil {
+			t.Errorf("%q accepted", bad)
+		}
+	}
+	if b, err := metadataBlock(nil); err != nil || b.text != "" {
+		t.Errorf("no flags: %q, %v", b.text, err)
+	}
+}
+
+func TestMetadataMustBeAMapping(t *testing.T) {
+	for in, bad := range map[string]bool{
+		"metadata:\n  a: 1\n": false,
+		"metadata:\n":         false,
+		"metadata: [a, b]\n":  true,
+		"metadata: text\n":    true,
+		"metadata: {a: [\n":   true,
+	} {
+		fm, _, _, _ := splitNote("---\n" + in + "---\n")
+		if got := len(fm.metadataIssues()) > 0; got != bad {
+			t.Errorf("%q: issue %v", in, got)
+		}
+	}
+}

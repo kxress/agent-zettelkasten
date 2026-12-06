@@ -17,7 +17,8 @@ const version = "0.3.1"
 
 const usage = `usage: zettel <command>
 
-  new --summary <text> [--file <f>]  create a note; the body comes from stdin or a file
+  new --summary <text> [--file <f>] [--meta <key>=<value>]...
+                                     create a note; the body comes from stdin or a file
   sync                               commit, merge and push
   summarize                          write the daily, monthly and yearly summaries that are due
   check                              report malformed notes and summaries
@@ -52,6 +53,7 @@ func main() {
 func run(command string, args []string) error {
 	flags := flag.NewFlagSet(command, flag.ContinueOnError)
 	var summary, file string
+	var meta repeated
 	switch command {
 	case "help", "-h", "--help":
 		fmt.Print(help())
@@ -62,6 +64,7 @@ func run(command string, args []string) error {
 	case "new":
 		flags.StringVar(&summary, "summary", "", "one-line standalone summary")
 		flags.StringVar(&file, "file", "", "read the body from a UTF-8 file")
+		flags.Var(&meta, "meta", "set a metadata key: <key>=<value>, repeatable")
 	case "sync", "check", "summarize":
 	default:
 		return fmt.Errorf("unknown command %q\n%s", command, help())
@@ -81,11 +84,25 @@ func run(command string, args []string) error {
 	}
 	switch command {
 	case "new":
+		for i, pair := range meta {
+			// Quote a redacted value, or `[REDACTED]` would read as a list.
+			key, value, _ := strings.Cut(pair, "=")
+			if out := clean(value); out != value {
+				meta[i] = key + "='" + strings.ReplaceAll(out, "'", "''") + "'"
+			}
+		}
+		metadata, err := metadataBlock(meta)
+		if err != nil {
+			return err
+		}
 		body, err := readBody(file)
 		if err != nil {
 			return err
 		}
 		fm := frontMatter{description: strings.TrimSpace(clean(summary)), repo: noteRepo(a)}
+		if metadata.text != "" {
+			fm.blocks = []block{metadata}
+		}
 		path, err := a.scope(inbox).create(time.Now(), fm, clean(body))
 		if err != nil {
 			return err
@@ -184,3 +201,9 @@ func warn(err error) {
 		fmt.Fprintln(os.Stderr, "zettel: warning: the note is saved but not synced:", err)
 	}
 }
+
+// repeated collects a flag given more than once.
+type repeated []string
+
+func (r *repeated) String() string     { return strings.Join(*r, ", ") }
+func (r *repeated) Set(v string) error { *r = append(*r, v); return nil }

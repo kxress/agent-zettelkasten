@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"regexp"
 	"slices"
@@ -254,6 +255,97 @@ func (fm frontMatter) render() (string, error) {
 	}
 	b.WriteString("---\n")
 	return b.String(), nil
+}
+
+// metadataIssues reports a `metadata` that is not a mapping, the only check
+// on it without a lint rule.
+func (fm frontMatter) metadataIssues() []fmIssue {
+	var issues []fmIssue
+	for _, b := range fm.blocks {
+		if b.key != "metadata" {
+			continue
+		}
+		node, err := decodeBlock(b)
+		switch {
+		case err != nil:
+			issues = append(issues, fmIssue{"metadata", "`metadata` is not valid YAML: " + err.Error()})
+		case node.Kind != yaml.MappingNode && node.Tag != "!!null":
+			issues = append(issues, fmIssue{"metadata", "`metadata` must be a mapping of keys to values"})
+		}
+	}
+	return issues
+}
+
+// metadataBlock builds a `metadata` block from `--meta <key>=<value>`
+// flags. A `.` in the key nests, and the value is one line of YAML, so
+// numbers, booleans, dates and `[a, b]` lists keep their types. A key given
+// again replaces the earlier value.
+func metadataBlock(pairs []string) (block, error) {
+	root := &yaml.Node{Kind: yaml.MappingNode}
+	for _, pair := range pairs {
+		key, value, ok := strings.Cut(pair, "=")
+		if !ok {
+			return block{}, fmt.Errorf("--meta %q: use <key>=<value>", pair)
+		}
+		if strings.ContainsAny(value, "\r\n") {
+			return block{}, fmt.Errorf("--meta %q: the value must be one line", key)
+		}
+		var doc yaml.Node
+		if err := yaml.Unmarshal([]byte(value), &doc); err != nil {
+			return block{}, fmt.Errorf("--meta %q: %w", key, err)
+		}
+		val := &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!null", Value: ""}
+		if len(doc.Content) == 1 {
+			val = doc.Content[0]
+		}
+		if val.Kind == yaml.MappingNode && val.Style&yaml.FlowStyle == 0 {
+			// `Fix: use x` is text; only `{a: 1}` is a mapping on one line.
+			val = &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: value}
+		}
+		parts := strings.Split(key, ".")
+		node := root
+		for i, part := range parts {
+			if strings.TrimSpace(part) == "" {
+				return block{}, fmt.Errorf("--meta %q: empty key", key)
+			}
+			child := mappingValue(node, part)
+			if i == len(parts)-1 {
+				if child != nil {
+					*child = *val
+				} else {
+					node.Content = append(node.Content, scalar(part), val)
+				}
+				break
+			}
+			if child == nil {
+				child = &yaml.Node{Kind: yaml.MappingNode}
+				node.Content = append(node.Content, scalar(part), child)
+			} else if child.Kind != yaml.MappingNode {
+				return block{}, fmt.Errorf("--meta %q: %q already has a value", key, strings.Join(parts[:i+1], "."))
+			}
+			node = child
+		}
+	}
+	if len(root.Content) == 0 {
+		return block{}, nil
+	}
+	var out strings.Builder
+	enc := yaml.NewEncoder(&out)
+	enc.SetIndent(2) // as Obsidian writes nested properties
+	err := enc.Encode(&yaml.Node{Kind: yaml.MappingNode, Content: []*yaml.Node{scalar("metadata"), root}})
+	if err = errors.Join(err, enc.Close()); err != nil {
+		return block{}, err
+	}
+	return block{key: "metadata", text: out.String()}, nil
+}
+
+func mappingValue(m *yaml.Node, key string) *yaml.Node {
+	for i := 0; i+1 < len(m.Content); i += 2 {
+		if m.Content[i].Value == key {
+			return m.Content[i+1]
+		}
+	}
+	return nil
 }
 
 func scalar(s string) *yaml.Node {
