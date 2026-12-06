@@ -17,8 +17,7 @@ const version = "0.3.1"
 
 const usage = `usage: zettel <command>
 
-  init [remote]                      create the user archive, or clone it
-  init --project                     create a project archive in this repository
+  init [remote]                      create the archive, or clone it
   new --summary <text> [--file <f>]  create a note; the body comes from stdin or a file
       [--at <time>] [--no-sync]      use an RFC 3339 time or note ID; write without syncing
   append [--file <f>] <id>           add to a note that is not summarized yet
@@ -29,12 +28,9 @@ const usage = `usage: zettel <command>
   check                              report malformed notes and summaries
   version
 
-The user archive is ZETTEL_HOME, or zettelkasten in your Documents folder.
-Inside a repository with a zettelkasten folder made by init --project, commands
-use that project archive instead: they commit only that folder, never push, and
-copy its notes to the user archive. Pass --user to any command to skip it.
+The archive is ZETTEL_HOME, or zettelkasten in your Documents folder.
 
-Summaries live in the user archive. summarize runs ZETTEL_SUMMARIZER, or
+summarize runs ZETTEL_SUMMARIZER, or
 ` + defaultSummarizer + `,
 with the prompt on stdin.
 `
@@ -56,11 +52,8 @@ func main() {
 func run(command string, args []string) error {
 	flags := flag.NewFlagSet(command, flag.ContinueOnError)
 	var summary, file, from, to, at string
-	var user, project, noSync, dryRun bool
+	var noSync, dryRun bool
 	maxArgs := 0
-	if command != "init" && command != "version" {
-		flags.BoolVar(&user, "user", false, "use the user archive even inside a project")
-	}
 	switch command {
 	case "help", "-h", "--help":
 		fmt.Print(usage)
@@ -77,7 +70,6 @@ func run(command string, args []string) error {
 		flags.StringVar(&from, "from", "", "first local date, YYYY-MM-DD")
 		flags.StringVar(&to, "to", "", "last local date, YYYY-MM-DD")
 	case "init":
-		flags.BoolVar(&project, "project", false, "create a project archive in the current repository")
 		maxArgs = 1
 	case "path":
 		maxArgs = 1
@@ -99,21 +91,6 @@ func run(command string, args []string) error {
 		fmt.Println(version)
 		return nil
 	case "init":
-		if project {
-			if flags.NArg() > 0 {
-				return errors.New("a project archive has no remote of its own; it travels with the project")
-			}
-			wd, err := os.Getwd()
-			if err != nil {
-				return err
-			}
-			a, err := initProject(wd)
-			if err != nil {
-				return err
-			}
-			fmt.Println(a.dir)
-			return a.sync()
-		}
 		dir, err := archiveDir()
 		if err != nil {
 			return err
@@ -128,7 +105,7 @@ func run(command string, args []string) error {
 	if command == "summarize" {
 		return summarize(dryRun)
 	}
-	a, err := openArchive(user)
+	a, err := openUserArchive()
 	if err != nil {
 		return err
 	}
@@ -142,11 +119,7 @@ func run(command string, args []string) error {
 		if err != nil {
 			return err
 		}
-		var avoid []archive
-		if u, err := openUserArchive(); err == nil && a.project {
-			avoid = append(avoid, u)
-		}
-		path, err := a.create(when, clean(summary), clean(body), avoid...)
+		path, err := a.create(when, clean(summary), clean(body))
 		if err != nil {
 			return err
 		}
@@ -169,16 +142,8 @@ func run(command string, args []string) error {
 		}
 		defer release()
 		// Pull first: another machine may have summarized the note already.
-		// A project archive is pulled by the project's own workflow.
-		var pullErr error
-		if !a.project {
-			pullErr = a.syncLocked()
-		}
-		var copies []archive
-		if u, err := openUserArchive(); err == nil && a.project {
-			copies = append(copies, u)
-		}
-		path, err := a.append(flags.Arg(0), clean(body), copies...)
+		pullErr := a.syncLocked()
+		path, err := a.append(flags.Arg(0), clean(body))
 		if err != nil {
 			return err
 		}

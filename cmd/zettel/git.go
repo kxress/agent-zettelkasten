@@ -80,9 +80,6 @@ func (a archive) sync() error {
 // syncLocked commits everything, merges the remote branch and pushes. An error
 // never loses work: whatever was committed stays committed.
 func (a archive) syncLocked() error {
-	if a.project {
-		return errors.Join(a.commitProject(), a.propagate())
-	}
 	if _, err := os.Stat(filepath.Join(a.gitDir, "MERGE_HEAD")); err == nil {
 		return errors.New("a merge is in progress in the archive; finish it with `git commit` or cancel it with `git merge --abort`")
 	}
@@ -243,9 +240,6 @@ func initArchive(dir, remote string) error {
 
 // commitUnlessMerging saves local work when the remote could not be reached.
 func (a archive) commitUnlessMerging() error {
-	if a.project {
-		return a.commitProject()
-	}
 	if _, err := os.Stat(filepath.Join(a.gitDir, "MERGE_HEAD")); err == nil {
 		return nil
 	}

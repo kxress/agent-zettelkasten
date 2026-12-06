@@ -17,12 +17,10 @@ const idLayout = "20060102T150405.000Z"
 
 var idPattern = regexp.MustCompile(`^\d{8}T\d{9}Z$`)
 
-// archive is a folder of notes. A user archive is a whole repository; a
-// project archive is the zettelkasten folder of a project repository.
+// archive is the notes repository.
 type archive struct {
-	dir     string
-	gitDir  string
-	project bool
+	dir    string
+	gitDir string
 }
 
 func userArchive(dir string) archive {
@@ -33,21 +31,6 @@ type note struct {
 	id      string
 	time    time.Time
 	summary string
-}
-
-// openArchive returns the project archive around the current directory, or
-// the user archive when there is none or user is set.
-func openArchive(user bool) (archive, error) {
-	if !user {
-		wd, err := os.Getwd()
-		if err != nil {
-			return archive{}, err
-		}
-		if p, ok := findProject(wd); ok {
-			return p, nil
-		}
-	}
-	return openUserArchive()
 }
 
 func openUserArchive() (archive, error) {
@@ -96,20 +79,13 @@ func (a archive) notePath(t time.Time) string {
 }
 
 // create writes a new note, moving to the next free millisecond on collision.
-// The ID is also kept free in the avoid archives, which receive mirrored notes.
-func (a archive) create(now time.Time, summary, body string, avoid ...archive) (string, error) {
+func (a archive) create(now time.Time, summary, body string) (string, error) {
 	summary = strings.TrimSpace(summary)
 	if summary == "" || strings.ContainsAny(summary, "\r\n") {
 		return "", errors.New("--summary must be one non-empty line")
 	}
 	content := "summary: " + summary + "\n---\n\n" + strings.TrimSpace(body) + "\n"
-next:
 	for t := now; ; t = t.Add(time.Millisecond) {
-		for _, other := range avoid {
-			if _, err := os.Lstat(other.notePath(t)); err == nil {
-				continue next
-			}
-		}
 		path := a.notePath(t)
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 			return "", err
@@ -130,21 +106,18 @@ next:
 	}
 }
 
-// append adds to a note that no daily summary lists, in this archive or in
-// the others that hold a copy. The caller holds the lock.
-func (a archive) append(id, body string, copies ...archive) (string, error) {
+// append adds to a note that no daily summary lists. The caller holds the lock.
+func (a archive) append(id, body string) (string, error) {
 	t, err := parseID(id)
 	if err != nil {
 		return "", err
 	}
-	for _, x := range append([]archive{a}, copies...) {
-		summary, err := os.ReadFile(x.summaryPath(period{daily, t.Truncate(24 * time.Hour)}))
-		if err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return "", err
-		}
-		if strings.Contains(string(summary), "[["+id+"]]") {
-			return "", fmt.Errorf("%s is already in a daily summary; create a new note that links to [[%s]]", id, id)
-		}
+	summary, err := os.ReadFile(a.summaryPath(period{daily, t.Truncate(24 * time.Hour)}))
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return "", err
+	}
+	if strings.Contains(string(summary), "[["+id+"]]") {
+		return "", fmt.Errorf("%s is already in a daily summary; create a new note that links to [[%s]]", id, id)
 	}
 	path := a.notePath(t)
 	old, err := os.ReadFile(path)
