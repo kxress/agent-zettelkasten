@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bufio"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -77,12 +76,16 @@ func (s scope) notePath(t time.Time) string {
 }
 
 // create writes a new note, moving to the next free millisecond on collision.
-func (s scope) create(now time.Time, summary, body string) (string, error) {
-	summary = strings.TrimSpace(summary)
-	if summary == "" || strings.ContainsAny(summary, "\r\n") {
+func (s scope) create(now time.Time, fm frontMatter, body string) (string, error) {
+	fm.description = strings.TrimSpace(fm.description)
+	if fm.description == "" || strings.ContainsAny(fm.description, "\r\n") {
 		return "", errors.New("--summary must be one non-empty line")
 	}
-	content := "summary: " + summary + "\n---\n\n" + strings.TrimSpace(body) + "\n"
+	header, err := fm.render()
+	if err != nil {
+		return "", err
+	}
+	content := header + "\n" + strings.TrimSpace(body) + "\n"
 	for t := now; ; t = t.Add(time.Millisecond) {
 		path := s.notePath(t)
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
@@ -104,23 +107,21 @@ func (s scope) create(now time.Time, summary, body string) (string, error) {
 	}
 }
 
+// readSummary returns a note's description, from front matter or from the
+// v0.3 `summary:` header.
 func readSummary(path string) (string, error) {
-	f, err := os.Open(path)
+	data, err := os.ReadFile(path)
 	if err != nil {
 		return "", err
 	}
-	defer f.Close()
-	r := bufio.NewReader(f)
-	first, _ := r.ReadString('\n')
-	second, _ := r.ReadString('\n')
-	summary, ok := strings.CutPrefix(strings.TrimRight(first, "\r\n"), "summary: ")
-	if !ok || strings.TrimSpace(summary) == "" {
-		return "", errors.New("first line must be `summary: <text>`")
+	fm, _, _, ok := splitNote(string(data))
+	if !ok {
+		return "", errors.New("no front matter")
 	}
-	if strings.TrimRight(second, "\r\n") != "---" {
-		return "", errors.New("second line must be `---`")
+	if fm.description == "" {
+		return "", errors.New("no description")
 	}
-	return summary, nil
+	return fm.description, nil
 }
 
 // check returns one message per malformed note in the scope.

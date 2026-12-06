@@ -13,11 +13,11 @@ var brt = time.FixedZone("BRT", -3*3600)
 func TestCreateUsesUTCAndAvoidsCollisions(t *testing.T) {
 	a := userArchive(t.TempDir())
 	now := time.Date(2026, 12, 3, 22, 0, 0, 999e6, brt)
-	first, err := a.scope(inbox).create(now, "First", "Body")
+	first, err := a.scope(inbox).create(now, desc("First"), "Body")
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := a.scope(inbox).create(now, "Second", "Body")
+	second, err := a.scope(inbox).create(now, desc("Second"), "Body")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -28,7 +28,7 @@ func TestCreateUsesUTCAndAvoidsCollisions(t *testing.T) {
 		t.Errorf("second = %s", second)
 	}
 	data, _ := os.ReadFile(first)
-	if string(data) != "summary: First\n---\n\nBody\n" {
+	if string(data) != "---\ndescription: First\n---\n\nBody\n" {
 		t.Errorf("content = %q", data)
 	}
 	if problems, _, err := a.check(); err != nil || len(problems) != 0 {
@@ -39,7 +39,7 @@ func TestCreateUsesUTCAndAvoidsCollisions(t *testing.T) {
 func TestCreateRejectsBadSummary(t *testing.T) {
 	a := userArchive(t.TempDir())
 	for _, summary := range []string{"", " ", "a\nb"} {
-		if _, err := a.scope(inbox).create(time.Now(), summary, "Body"); err == nil {
+		if _, err := a.scope(inbox).create(time.Now(), desc(summary), "Body"); err == nil {
 			t.Errorf("summary %q accepted", summary)
 		}
 	}

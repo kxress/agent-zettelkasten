@@ -54,7 +54,7 @@ func TestConcurrentWritersConverge(t *testing.T) {
 	for _, a := range []archive{one, two} {
 		for range each {
 			wg.Go(func() {
-				if _, err := a.scope(inbox).create(time.Now(), "Note", a.dir); err != nil {
+				if _, err := a.scope(inbox).create(time.Now(), desc("Note"), a.dir); err != nil {
 					t.Error(err)
 				}
 				if err := a.sync(); err != nil {
@@ -85,7 +85,7 @@ func TestConcurrentWritersConverge(t *testing.T) {
 
 func TestNoteConflictKeepsBothSides(t *testing.T) {
 	one, two := clones(t)
-	path, err := one.scope(inbox).create(time.Now(), "Shared", "Base")
+	path, err := one.scope(inbox).create(time.Now(), desc("Shared"), "Base")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -150,7 +150,7 @@ func TestOfflineKeepsCommit(t *testing.T) {
 	one, two := clones(t)
 	url, _ := one.git("remote", "get-url", "origin")
 	one.git("remote", "set-url", "origin", filepath.Join(t.TempDir(), "missing"))
-	if _, err := one.scope(inbox).create(time.Now(), "Offline", "Body"); err != nil {
+	if _, err := one.scope(inbox).create(time.Now(), desc("Offline"), "Body"); err != nil {
 		t.Fatal(err)
 	}
 	if err := one.sync(); err == nil {

@@ -49,9 +49,9 @@ func TestSummaryLevels(t *testing.T) {
 		t.Fatal(err)
 	}
 	day := time.Date(2026, 11, 30, 10, 0, 0, 0, time.UTC)
-	first, _ := a.scope(inbox).create(day, "First", "Body")
-	a.scope(inbox).create(day.Add(time.Hour), "Second", "Body")
-	a.scope(inbox).create(time.Date(2026, 12, 3, 9, 0, 0, 0, time.UTC), "Today", "Body")
+	first, _ := a.scope(inbox).create(day, desc("First"), "Body")
+	a.scope(inbox).create(day.Add(time.Hour), desc("Second"), "Body")
+	a.scope(inbox).create(time.Date(2026, 12, 3, 9, 0, 0, 0, time.UTC), desc("Today"), "Body")
 
 	// On December 4, November 30 and December 3 are closed; December and 2026 are not.
 	now := time.Date(2026, 12, 4, 1, 0, 0, 0, time.UTC)
@@ -71,7 +71,7 @@ func TestSummaryLevels(t *testing.T) {
 		strings.Contains(daily, "[[made]]") || strings.Count(daily, "\n- [[") != 2 {
 		t.Errorf("daily summary:\n%s", daily)
 	}
-	if !strings.Contains(f.calls[0], "=== [[20261130T110000000Z]]\nsummary: Second") {
+	if !strings.Contains(f.calls[0], "=== [[20261130T110000000Z]]\n---\ndescription: Second\n---") {
 		t.Errorf("prompt:\n%s", f.calls[0])
 	}
 	monthly := read(t, a, "inbox/summaries/monthly/2026/2026-11.md")
@@ -108,7 +108,7 @@ func TestSummarizerFailureKeepsFiles(t *testing.T) {
 	a := userArchive(t.TempDir())
 	os.MkdirAll(a.gitDir, 0o755)
 	day := time.Date(2026, 10, 5, 10, 0, 0, 0, time.UTC)
-	a.scope(inbox).create(day, "Note", "Body")
+	a.scope(inbox).create(day, desc("Note"), "Body")
 	now := time.Date(2026, 11, 2, 0, 0, 0, 0, time.UTC)
 	f := &fakeModel{fail: true}
 	if n, err := summarizeWith(t, a, now, f); err == nil || n != 0 {
@@ -129,7 +129,7 @@ func TestSummarizerFailureKeepsFiles(t *testing.T) {
 func TestSummaryRemovedWithItsNotes(t *testing.T) {
 	a := userArchive(t.TempDir())
 	os.MkdirAll(a.gitDir, 0o755)
-	path, _ := a.scope(inbox).create(time.Date(2026, 10, 5, 10, 0, 0, 0, time.UTC), "Note", "Body")
+	path, _ := a.scope(inbox).create(time.Date(2026, 10, 5, 10, 0, 0, 0, time.UTC), desc("Note"), "Body")
 	now := time.Date(2026, 10, 6, 0, 0, 0, 0, time.UTC)
 	summarizeWith(t, a, now, &fakeModel{})
 	os.Remove(path)

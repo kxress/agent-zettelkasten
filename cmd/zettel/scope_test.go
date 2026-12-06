@@ -50,10 +50,10 @@ func TestScopesKeepTheirOwnNotesAndSummaries(t *testing.T) {
 	}
 	a := userArchive(dir)
 	day := time.Date(2026, 11, 30, 10, 0, 0, 0, time.UTC)
-	if _, err := a.scope(inbox).create(day, "Inbox note", "Body"); err != nil {
+	if _, err := a.scope(inbox).create(day, desc("Inbox note"), "Body"); err != nil {
 		t.Fatal(err)
 	}
-	path, err := a.scope("desktop").create(day, "Project note", "Body")
+	path, err := a.scope("desktop").create(day, desc("Project note"), "Body")
 	if err != nil {
 		t.Fatal(err)
 	}

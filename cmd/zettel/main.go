@@ -85,7 +85,8 @@ func run(command string, args []string) error {
 		if err != nil {
 			return err
 		}
-		path, err := a.scope(inbox).create(time.Now(), clean(summary), clean(body))
+		fm := frontMatter{description: strings.TrimSpace(clean(summary)), repo: noteRepo(a)}
+		path, err := a.scope(inbox).create(time.Now(), fm, clean(body))
 		if err != nil {
 			return err
 		}

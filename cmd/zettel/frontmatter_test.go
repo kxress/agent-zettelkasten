@@ -143,3 +143,5 @@ func TestEmptyFrontMatter(t *testing.T) {
 		t.Errorf("ok %v body %q issues %v", ok, body, issues)
 	}
 }
+
+func desc(s string) frontMatter { return frontMatter{description: s} }
