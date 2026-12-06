@@ -15,7 +15,7 @@ The CLI SHALL save notes and exit zero when the archive has no remote, the remot
 - **THEN** it is committed and nothing is printed about pushing
 
 ### Requirement: Tidy changed notes
-`zettel sync` SHALL, before committing, tidy only the strict parts of notes and summaries changed since the last commit: front matter key order and value forms, LF endings, one final newline and credential redaction. It MUST NOT otherwise change bodies, `metadata` or other keys. It SHALL warn about missing titles, descriptions or front matter tags, values outside the tag set, long titles or descriptions, unknown top-level keys, lint findings, and names or folders that are not UTC IDs.
+`zettel sync` SHALL tidy only the strict parts of notes and summaries changed since the last commit: front matter order and value forms, LF endings, one final newline and credential redaction. It MUST NOT otherwise change `metadata`, other keys or bodies, except link titles. It SHALL warn about missing titles, descriptions or front matter tags, values outside the tag set, long titles or descriptions, unknown top-level keys, lint findings, and names or folders that are not UTC IDs.
 
 #### Scenario: Hand-written note
 - **WHEN** an agent writes a note with CRLF endings, a line ending in two spaces and `tags` as a block list, and runs `zettel sync`

@@ -39,7 +39,7 @@ Zettels and summaries SHALL have a one-line `title`, a short statement of the no
 - **THEN** `zettel check` reports it and exits nonzero
 
 ### Requirement: User-built content
-The Markdown of notes, topics and summaries, including hashtags and wikilinks, and everything in `metadata` SHALL be user-built. The CLI MUST NOT change them, except to redact credentials and convert the v0.3 form, MUST NOT suggest hashtags, link targets or metadata keys, and SHALL report nothing about them beyond their syntax unless a lint rule in `zettel.toml` asks.
+The Markdown of notes, topics and summaries, including hashtags and wikilinks, and everything in `metadata` SHALL be user-built. The CLI MUST NOT change them, except to redact credentials, set link titles and convert the v0.3 form, MUST NOT suggest hashtags, link targets or metadata keys, and SHALL report nothing about them beyond their syntax unless a lint rule in `zettel.toml` asks.
 
 #### Scenario: Hard line break kept
 - **WHEN** a changed note has a line ending in two spaces
@@ -207,11 +207,34 @@ The CLI SHALL read `[[x]]` with optional `#Heading`, `#^block` and `|text`, and 
 - **THEN** the link resolves
 
 ### Requirement: Portable links
-Links the CLI writes SHALL be a bare name when it is unique in the archive, otherwise the full path from the archive root without a leading `/` or `.md`, which Obsidian and Foam resolve alike. The CLI MUST NOT rewrite links in a body.
+Links the CLI writes SHALL be a bare name when it is unique in the archive, otherwise the full path from the archive root without a leading `/` or `.md`, which Obsidian and Foam resolve alike. The CLI MUST NOT change the target of a link in a body.
 
 #### Scenario: Month lists its days by path
 - **WHEN** `zettel summarize` writes the `desktop/2026-12` summary and `2026-12-03` also has an `inbox` summary
 - **THEN** the summary links that day as `[[desktop/summaries/daily/2026/12/2026-12-03]]`
+
+### Requirement: Link titles
+`zettel sync`, which `new` and `summarize` run before committing, SHALL set the text of every wikilink to a zettel, in any note, summary or topic, to that zettel's `title`, as `[[<target>|<title>]]`, or `<title> > <heading>` for a heading link. It SHALL replace other text, drop `[`, `]` and `|` from the title, and leave alone embeds, links in table cells, links to other files or missing IDs, and links to zettels without a title. `zettel check` MUST NOT report link text.
+
+#### Scenario: Agent links by ID
+- **WHEN** an agent runs `zettel new` with a body linking `[[20261203T155100123Z]]`
+- **THEN** the committed note links `[[20261203T155100123Z|picom blur hides Steam's popup menus]]`
+
+#### Scenario: Title changed
+- **WHEN** the title of `20261203T155100123Z` is edited by hand and `zettel sync` runs
+- **THEN** every note, summary and topic linking to it shows the new title, and the summaries of the changed notes are due
+
+#### Scenario: Other text replaced
+- **WHEN** a note links `[[20261203T155100123Z|this fix]]`
+- **THEN** `zettel sync` replaces `this fix` with the title
+
+#### Scenario: Heading link
+- **WHEN** a note links `[[20261203T155100123Z#Cause]]`
+- **THEN** `zettel sync` writes `[[20261203T155100123Z#Cause|picom blur hides Steam's popup menus > Cause]]`
+
+#### Scenario: Links left alone
+- **WHEN** a note has `![[20261203T155100123Z]]`, `[[desktop/topics/reporting]]`, a link in a table cell and a link to an ID that no note has
+- **THEN** `zettel sync` leaves all four unchanged
 
 ### Requirement: Lint rules
 An optional synced `zettel.toml` at the archive root MAY hold `keys` and a `[lint]` table with `tags`, the allowed hashtags, each also allowing those nested under it, compared without case, the tag set always allowed; `metadata`, the allowed top-level `metadata` keys; and `links = true`. A missing rule SHALL leave that content free. `new` and `sync` SHALL warn about findings and still save; `check` SHALL report them. Any other key SHALL make the file invalid.

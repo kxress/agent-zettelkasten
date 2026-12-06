@@ -8,7 +8,7 @@ The `zettel-write` skill SHALL tell agents to write each `--title` as a short, s
 - **THEN** the skill's guidance has it write the point instead, such as `Steam Twill icons vanish after a Steam client update`, with cause and fix in the description
 
 ### Requirement: Tags, hashtags, links and metadata guide
-The `zettel-write` skill SHALL hold one guide that says when to use each: a front matter tag, required, from the fixed set and passed with `--tag`, for what kind of statement a note makes, with each value's meaning; a hashtag for a subject to search by, reusing the hashtags `zettel where` lists; a wikilink for one specific note or topic; `--meta` for a fact with a value to filter on, reusing listed keys; and editing a note, not writing a second one, to correct it.
+The `zettel-write` skill SHALL hold one guide that says when to use each: a front matter tag, required, from the fixed set and passed with `--tag`, for what kind of statement a note makes, with each value's meaning; a hashtag for a subject to search by, reusing the hashtags `zettel where` lists; a wikilink for one specific note or topic, linking notes by bare ID; `--meta` for a fact with a value to filter on, reusing listed keys; and editing a note, not writing a second one, to correct it.
 
 #### Scenario: Fixed bug
 - **WHEN** an agent records a bug it found the cause of and fixed
@@ -21,6 +21,10 @@ The `zettel-write` skill SHALL hold one guide that says when to use each: a fron
 #### Scenario: Fact without a value
 - **WHEN** an agent considers `--meta urgent=true` for a note that is simply urgent
 - **THEN** the guide tells it that a fact without a value is a hashtag
+
+#### Scenario: Link to a note
+- **WHEN** an agent links a note it found with `zettel find`
+- **THEN** the guide has it write `[[<id>]]` without text, because the CLI adds the note's title
 
 ## MODIFIED Requirements
 
