@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Summarizer
-`zettel summarize` SHALL delete summaries of periods with no children, then write every due summary, days, then months, then years, each once its children are current. For each it SHALL run `ZETTEL_SUMMARIZER`, default `claude -p --safe-mode --tools "" --no-session-persistence --model haiku`, in an empty folder with a built-in prompt on stdin that gives each child's link, title, description and content and asks for a title, a description and a body. It SHALL then sync.
+`zettel summarize` SHALL sync, delete summaries of periods with no children, then write every due summary, days, then months, then years, each once its children are current. For each it SHALL run `ZETTEL_SUMMARIZER`, by default `claude -p` with Haiku, in an empty folder with a built-in prompt on stdin giving each child's link, title, description and content and asking for a title, a description and a body, and set link titles in the reply before writing it. It SHALL then sync.
 
 #### Scenario: Day and month due
 - **WHEN** November 30 and November are both due in `desktop` and an agent runs `zettel summarize`
@@ -10,6 +10,10 @@
 #### Scenario: Summary written
 - **WHEN** the summarizer replies with a title, a description and a body for `desktop` on 2026-11-30
 - **THEN** `desktop/summaries/daily/2026/11/2026-11-30.md` holds them in front matter and body, with a `#### Zettels` list of that day's notes and their hashes
+
+#### Scenario: Reply links a note by ID
+- **WHEN** the reply for `desktop` on 2026-11-30 links `[[20261130T101500000Z]]`
+- **THEN** the summary is written with that note's title as the link's text, and nothing is due after the run
 
 #### Scenario: Another agent CLI
 - **WHEN** `ZETTEL_SUMMARIZER` names another command that reads a prompt on stdin

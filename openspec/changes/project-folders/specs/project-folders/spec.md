@@ -113,7 +113,7 @@ When `zettel new` or `zettel where` falls through to the inbox at the last step 
 
 #### Scenario: Mapping made on another machine
 - **WHEN** another machine added a repository to a project and this machine's inbox holds notes from that repository
-- **THEN** the next sync after the merge moves those notes into the project
+- **THEN** the sync that merges it moves those notes into the project and pushes the move
 
 ### Requirement: Archive-wide IDs
 Note IDs SHALL be unique across the inbox and every project.

@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Implicit Git setup
-Before committing, the CLI SHALL create the archive folder, run `git init -b master` when it is not a repository, and add missing lines to `.gitattributes` (LF line endings, `merge=union` for `*/zettels/**` and `*/project.toml`) and `.gitignore` (`*/project.local.toml`). It SHALL print once that it created an archive.
+Before committing, the CLI SHALL create the archive folder, run `git init -b master` when it is not a repository, and add missing lines to `.gitattributes` (LF line endings, `merge=union` for `*/zettels/**`, `*/topics/**` and `*/project.toml`) and `.gitignore` (`*/project.local.toml`). It SHALL print once that it created an archive.
 
 #### Scenario: First note on a new machine
 - **WHEN** `zettel new` runs and the archive folder does not exist
@@ -32,6 +32,17 @@ The CLI SHALL save notes and exit zero when the archive has no remote, the remot
 - **WHEN** an agent runs `zettel find` five times within a minute
 - **THEN** only the first contacts the remote
 
+### Requirement: Merged changes
+When a merge brings changes, `zettel sync` SHALL tidy the files it brought, set link titles and file inbox notes as it does for local changes, and commit the result before pushing. A strict key written twice, as a union merge can leave it, SHALL keep its last value, with `tags` combined, and `sync` SHALL warn.
+
+#### Scenario: Title changed on another machine
+- **WHEN** another machine pushed a new title for `20261203T155100123Z` and a note on this machine links to it
+- **THEN** `zettel sync` merges, updates the link's text, commits and pushes both together
+
+#### Scenario: Strict key left twice
+- **WHEN** a union merge leaves a note with two `description:` lines
+- **THEN** `zettel sync` keeps the second, writes one and warns
+
 ## MODIFIED Requirements
 
 ### Requirement: Sync on every write
@@ -46,10 +57,14 @@ Every command that changes the archive SHALL commit, merge the remote branch and
 - **THEN** `new` keeps the note committed locally, warns and exits zero, and a later sync pushes it
 
 ### Requirement: Conflict handling
-The CLI SHALL keep both sides of note and `project.toml` conflicts, take the upstream side of summary conflicts in every scope, and otherwise abort the merge, keep local commits and warn with the conflicting files.
+The CLI SHALL keep both sides of note, topic and `project.toml` conflicts, take the upstream side of summary conflicts in every scope, and otherwise abort the merge, keep local commits and warn with the conflicting files.
 
 #### Scenario: Topic conflict
 - **WHEN** a topic file conflicts
+- **THEN** both sides are kept and the sync continues
+
+#### Scenario: Settings conflict
+- **WHEN** `zettel.toml` conflicts
 - **THEN** the merge is aborted, local commits remain and the file is reported
 
 #### Scenario: Project summary conflict

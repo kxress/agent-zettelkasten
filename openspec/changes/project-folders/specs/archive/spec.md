@@ -5,7 +5,7 @@ A note SHALL be `zettels/<yyyy>/<mm>/<dd>/<id>.md` in a scope, its ID its UTC ti
 
 #### Scenario: Old header form
 - **WHEN** a changed note starts with `summary: <text>` and a `---` line and its body ends with `#decision #checkpoint #correction`
-- **THEN** `zettel sync` rewrites it into front matter with that text as `description`, `tags: [decision, progress]`, and the rest of the body with `#correction` kept, and warns that it has no `title`
+- **THEN** `zettel sync` replaces the header with front matter holding that text as `description` and `tags: [decision, progress]`, leaves the body unchanged and warns that it has no `title`
 
 #### Scenario: Editor key kept
 - **WHEN** a changed note has a top-level `aliases: [ssh fix]`
@@ -157,7 +157,7 @@ The CLI SHALL read front matter, links and tags with a CommonMark parser and MUS
 - **THEN** no link is found and nothing is reported
 
 ### Requirement: Hashtags
-A hashtag SHALL follow Obsidian's syntax, which Foam also reads: `#` and a name of letters, digits, emoji, `_`, `-` and `/`, with a non-digit, no spaces, `/` for nesting, compared without case. Hashtags are user-built: any SHALL be accepted without a warning unless a lint rule restricts them. `zettel find --tag` SHALL match front matter tags and hashtags alike, as Obsidian and Foam do.
+A hashtag SHALL follow Obsidian's syntax, which Foam also reads: `#` at a line start or after whitespace and a name of letters, digits, emoji, `_`, `-` and `/`, with a non-digit, no spaces, `/` for nesting, compared without case. Hashtags are user-built: any SHALL be accepted without a warning unless a lint rule restricts them. `zettel find --tag` SHALL match front matter tags and hashtags alike, as Obsidian and Foam do.
 
 #### Scenario: Free hashtag
 - **WHEN** a changed note contains `#steam-icons`
@@ -218,7 +218,7 @@ Links the CLI writes SHALL be a bare name when it is unique in the archive, othe
 - **THEN** the summary links that day as `[[desktop/summaries/daily/2026/12/2026-12-03]]`
 
 ### Requirement: Link titles
-`zettel sync`, which `new` and `summarize` run before committing, SHALL set the text of every wikilink to a zettel, in any note, summary or topic, to that zettel's `title`, as `[[<target>|<title>]]`, or `<title> > <heading>` for a heading link. It SHALL replace other text, drop `[`, `]` and `|` from the title, write the separator as `\|` in table cells, and leave alone embeds, links to other files or missing IDs, and links to zettels without a title. `zettel check` MUST NOT report link text.
+`zettel sync`, which `new` and `summarize` run, SHALL set the text of every wikilink to a zettel, in any note, summary or topic, to its `title`, as `[[<target>|<title>]]`, adding ` > <heading>` for a heading link. It SHALL replace other text, drop `[`, `]`, `|` and backticks from the title, write `\|` in table cells, and leave alone embeds, links within a note, links to other files or missing IDs, and links to zettels without a title. `zettel check` MUST NOT report link text.
 
 #### Scenario: Agent links by ID
 - **WHEN** an agent runs `zettel new` with a body linking `[[20261203T155100123Z]]`
@@ -236,13 +236,17 @@ Links the CLI writes SHALL be a bare name when it is unique in the archive, othe
 - **WHEN** a note links `[[20261203T155100123Z#Cause]]`
 - **THEN** `zettel sync` writes `[[20261203T155100123Z#Cause|picom blur hides Steam's popup menus > Cause]]`
 
+#### Scenario: Block link
+- **WHEN** a note links `[[20261203T155100123Z#^fix]]`
+- **THEN** `zettel sync` writes `[[20261203T155100123Z#^fix|picom blur hides Steam's popup menus]]`
+
 #### Scenario: Link in a table
 - **WHEN** a table cell holds `[[20261203T155100123Z]]`
 - **THEN** `zettel sync` writes `[[20261203T155100123Z\|picom blur hides Steam's popup menus]]`, so the cell stays whole
 
 #### Scenario: Links left alone
-- **WHEN** a note has `![[20261203T155100123Z]]`, `[[desktop/topics/reporting]]`, `[[desktop/summaries/daily/2026/12/2026-12-03]]` and a link to an ID that no note has
-- **THEN** `zettel sync` leaves all four unchanged
+- **WHEN** a note has `![[20261203T155100123Z]]`, `[[#Cause]]`, `[[desktop/topics/reporting]]`, `[[desktop/summaries/daily/2026/12/2026-12-03]]` and a link to an ID that no note has
+- **THEN** `zettel sync` leaves all five unchanged
 
 ### Requirement: Lint rules
 An optional synced `zettel.toml` at the archive root MAY hold `keys` and a `[lint]` table with `tags`, the allowed hashtags, each also allowing those nested under it, compared without case, the tag set always allowed; `metadata`, the allowed top-level `metadata` keys; and `links = true`. A missing rule SHALL leave that content free. `new` and `sync` SHALL warn about findings and still save; `check` SHALL report them. Any other key SHALL make the file invalid.
@@ -365,7 +369,7 @@ Without a query, `zettel find` SHALL list every matching note, newest first. A q
 - **THEN** it is stored under `2026/12/04`
 
 ### Requirement: Local-time queries
-`zettel find` SHALL read `--date` as a local day, month or year, or an inclusive range of them with either end open, and match every date without it. It SHALL print the archive folder once, then each matching note's path from the archive root, local time and title, with its description below, from the resolved scope or, with `--all`, from every scope.
+`zettel find` SHALL read `--date` as a local day, month or year, or an inclusive range of them with either end open, and match every date without it. It SHALL print the archive folder once, then each matching zettel's path from the archive root, local time and title, with its description below, from the resolved scope, or from every scope with `--all` or, saying so, when the directory resolves to no project.
 
 #### Scenario: Open range
 - **WHEN** an agent runs `zettel find --date 2026-11..`
@@ -374,6 +378,10 @@ Without a query, `zettel find` SHALL list every matching note, newest first. A q
 #### Scenario: Local day spans two UTC days
 - **WHEN** a user at UTC-3 runs `zettel find --date 2026-12-03`
 - **THEN** the result includes the note stored under `2026/12/04` at 01:00 UTC and excludes notes before 03:00 UTC on December 3
+
+#### Scenario: Outside any project
+- **WHEN** an agent runs `zettel find` in a folder that is in no repository or project
+- **THEN** every scope is searched and the output says so
 
 ### Requirement: Credential redaction
 `zettel new` and `zettel sync` SHALL replace recognizable credentials, such as private key blocks and known token formats, in the notes they write or that changed, and SHALL warn when they do.

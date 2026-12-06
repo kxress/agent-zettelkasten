@@ -49,6 +49,7 @@ The archive has two kinds of content.
 <ZETTEL_HOME, default ~/Documents/zettelkasten>/
   .gitattributes            * text=auto eol=lf
                             */zettels/** merge=union
+                            */topics/** merge=union
                             */project.toml merge=union
   .gitignore                */project.local.toml
   .git/zettel/index.db      disposable local index
@@ -103,7 +104,7 @@ The front matter keys are a closed set, in this order:
 - **Agents:** agents add data only through `--meta`; there is no flag for a top-level key.
 - **Topics** belong to the user, and their front matter is free, `tags` included.
 
-`sync` rewrites notes in the v0.3 form (`summary:` line, `---`) into front matter, with the old summary as `description`, and moves their hashtags from the v0.3 label vocabulary into `tags`; `#checkpoint` becomes `progress`, and `#correction` stays in the body as a tag. This one-time conversion is the only time the CLI changes a body for anything other than redaction and link titles. A converted note has no `title`, so `sync` warns and `check` reports it until one is written. Summaries use the same front matter without `tags` and `repo`.
+`sync` rewrites the header of notes in the v0.3 form (`summary:` line, `---`) into front matter, with the old summary as `description`, and copies their hashtags from the v0.3 label vocabulary into `tags`, `#checkpoint` as `progress`. The body, its hashtags included, stays as it is, because v0.3 hashtags can sit mid-sentence; `#correction` gives no front matter tag. A converted note has no `title`, so `sync` warns and `check` reports it until one is written. Summaries use the same front matter without `tags` and `repo`.
 
 **Title and description.** Both are in the note, so the note stays the source of truth about itself; summaries and listings are built from them.
 - `title` names the note, in the style of Andy Matuschak's note titles: a short, specific statement of its point, such as the decision, finding, problem, question or state, never just a topic. File names are IDs, so this is the only readable name a note has. Foam shows it in its graph and link completion, and publishers such as Quartz and Hugo read it.
@@ -147,12 +148,18 @@ The last rule keeps a note sent to the inbox from a mapped repository from being
 
 The archive must open as a vault in Obsidian and as a workspace in Foam, with the same links and tags in both and in the CLI.
 
-**Parsing.** The CLI parses Markdown with goldmark, which follows CommonMark, and three `go.abhg.dev/goldmark` extensions:
-- `wikilink` for links;
-- `hashtag` with its Obsidian variant for tags;
-- `frontmatter` for front matter.
+**Parsing.** The CLI parses Markdown with goldmark, which follows CommonMark, with goldmark's GFM table extension and two `go.abhg.dev/goldmark` extensions: `wikilink` for links and `hashtag`, Obsidian variant, for tags. Front matter is split off by hand at its `---` lines before parsing.
 
-As in both editors, text in fenced, indented and inline code and in HTML is never a link or tag. A `# Heading` is a heading, and `#` inside a URL or a link is not a tag. Front matter is edited as a YAML node tree, so `metadata` and comments stay as written. `title` and `description` are written as YAML strings, quoted when they start with `#` or hold `: `.
+As in both editors, text in fenced, indented and inline code and in HTML is never a link or tag, and a `# Heading` is a heading. The extensions differ from the editors in a few places, which the CLI corrects and task 2.3 checks before the build:
+- a `#` starts a tag only at the start of a line or after whitespace, as in Obsidian, so `https://example.com/page#problem` holds no tag;
+- a link target is split at its first `#`, so `[[x#Heading#Sub]]` links note `x`, heading `Heading`, subheading `Sub`;
+- in a table cell, `\|` separates the target from the text, and the `\` is not part of the target.
+
+**Editing.** The CLI never re-renders Markdown.
+- Front matter is read as top-level blocks, each a key line with its indented lines. The strict keys, `title`, `description`, `tags` and `repo`, are generated, with quoting left to the YAML encoder. `metadata`, kept keys and unknown keys are copied as written, comments included.
+- When the front matter is not valid YAML, such as after a hand edit to `title: Fix: use x`, the `title:` and `description:` lines are read as plain text and written back quoted.
+- A strict key written twice, as a union merge can leave it, keeps its last value, except `tags`, whose values are combined; `sync` warns. Other repeated keys are reported by `check`.
+- Link text is changed by splicing bytes at the position the parser gives for the link's text, so the rest of the line stays as written.
 
 **Tags.** Obsidian and Foam read a note's tags from two places, front matter `tags` and hashtags in the body, and treat them as one list. The CLI uses the same two places and gives them different owners:
 - **Front matter `tags` is strict.** It says what kind of statement a note makes, with values from a fixed set the CLI defines, the tag set.
@@ -215,13 +222,13 @@ Links are user-built. `find --links-to` uses this resolution. Only the `links` l
 For example: `[[20261203T155100123Z]]`, `[[desktop/summaries/daily/2026/12/2026-12-03]]`. The skills explain these forms so that agents' links resolve in both editors. The CLI never changes the target of a link in a body; it only sets the text of links to zettels.
 
 **Link titles.** An ID tells a reader nothing, so the text of a wikilink to a zettel is strict: `sync` keeps it equal to that zettel's `title`, in every note, summary and topic in the archive.
-- `[[20261203T155100123Z]]` becomes `[[20261203T155100123Z|picom blur hides Steam's popup menus]]`, which Obsidian and Foam both show as the title. Agents and the summarizer write the bare ID, and `new` and `summarize` commit after the same sync, so notes are committed with titles.
-- A heading link shows `<title> > <heading>`, as Obsidian does for a link without text: `[[20261203T155100123Z#Cause|picom blur hides Steam's popup menus > Cause]]`. A block link shows the title.
+- `[[20261203T155100123Z]]` becomes `[[20261203T155100123Z|picom blur hides Steam's popup menus]]`, which Obsidian and Foam both show as the title. Agents and the summarizer write the bare ID. `new` runs the same sync before committing, and `summarize` sets the titles in each reply before writing it, so files are committed with titles and a summary's recorded hash is that of its final text.
+- A heading link shows `<title> > <heading>`, as Obsidian does for a link without text: `[[20261203T155100123Z#Cause|picom blur hides Steam's popup menus > Cause]]`, and `<title> > Heading > Sub` for a nested one. A block link shows the title.
 - Any other text is replaced, Obsidian aliases included: the title is the note's name, and the sentence around the link says the rest.
-- `[`, `]` and `|` are dropped from the title, because they would end the link.
-- In a table cell the separator is written `\|`, as Obsidian does: `| [[20261203T155100123Z\|picom blur hides Steam's popup menus]] |`. A link already written with a bare `|`, which splits the cell, is repaired the same way.
-- Every `sync` compares each link to a zettel with its target's current title, using the links in the index, and rewrites the files that differ. A title edited in an editor or merged from another machine thus updates every note linking to it, and those notes' summaries become due, as after any edit. The text comes only from the files, so the result is the same without the index.
-- Left alone: embeds, whose text Obsidian reads as a size or caption; links to summaries, because a summary's title changes each time it is rewritten, which would change the notes linking to it and make their summaries due again; links to topics and other files, whose names are readable; links to IDs that no note has; and links to zettels without a title, until one is written.
+- `[`, `]`, `|` and backticks are dropped from the title, because they would end the link or pair with a backtick elsewhere on the line. Links are compared with this cleaned title, so a second `sync` changes nothing.
+- In a table cell the separator is written `\|`, as Obsidian does: `| [[20261203T155100123Z\|picom blur hides Steam's popup menus]] |`.
+- Every `sync` compares each link to a zettel with its target's current title, using the links in the index, and rewrites the files that differ. A title edited in an editor, or merged from another machine (see Sync), thus updates every note linking to it, and those notes' summaries become due, as after any edit. The text comes only from the files, so the result is the same without the index.
+- Left alone: embeds, whose text Obsidian reads as a size or caption; links within a note, such as `[[#Heading]]`; links to summaries, because a summary's title changes each time it is rewritten, which would change the notes linking to it and make their summaries due again; links to topics and other files, whose names are readable; links to IDs that no note has; and links to zettels without a title, until one is written.
 - `sync` fixes the text, so `check` does not report it.
 
 Foam's link reference definitions are off by default in Foam and are not generated; existing ones are left alone.
@@ -378,7 +385,7 @@ The CLI fails only on invocation mistakes: a missing, empty or multi-line `--tit
 | `.gitattributes` or `.gitignore` missing lines | Lines added before committing |
 | No remote | Commit, no push, no warning |
 | Remote unreachable | Commit, warn |
-| Conflict outside notes, summaries and project config | Abort the merge, keep local commits, warn with the file |
+| Conflict outside notes, topics, summaries and project config | Abort the merge, keep local commits, warn with the file |
 | No project, or several at one step | Note goes to the inbox, warning |
 | Index missing, corrupt or from another version | Rebuilt |
 | Index cannot be written | Built in memory for the command, warning |
@@ -393,7 +400,7 @@ The creation message is what reveals a mistyped `ZETTEL_HOME`.
 | `find [<query>...] [--date <d>] [--tag <t>]... [--meta <k>[=<v>]]... [--links-to <x>] [--repo <r>] [--project <p> \| --all]` | Syncs, then prints the results as in Output for agents |
 | `where` | Syncs, then prints the overview above |
 | `file <project> [<repo> \| @<branch> \| <path>]` | See Filing |
-| `sync` | Tidy, file, commit, merge, push |
+| `sync` | Tidy, link titles, file, commit, merge, the same for what the merge brought, push |
 | `check` | Every check over the whole archive; nonzero exit on problems |
 | `summarize` | Writes every due summary; see Summaries |
 | `--help`, `--version` | Usage with the tag set's meanings; version |
@@ -405,6 +412,8 @@ The creation message is what reveals a mistyped `ZETTEL_HOME`.
 - `--repo` takes an entry or pattern. Without `@<branch>` it matches every branch.
 - Words after `find` join into one query, so `find menus picom` and `find "menus picom"` are the same.
 - Without a query, `find` lists every matching note, newest first. A query ranks them, as described under Index.
+- `find` lists zettels only. Summaries repeat their notes, and `where` names the latest one; topics belong to the user. Both can be read, and grepped.
+- It searches the resolved scope, another with `--project`, or every scope with `--all`. When the directory resolves to no project, at step 5 of Resolution, it searches every scope and says so, because the inbox alone holds unrelated notes.
 
 `find` and `where` sync first because they start every search, but fetch at most once a minute, judged by the time of `.git/FETCH_HEAD`, so a run of searches costs one network round trip. Writes always fetch. A failed sync warns, and they continue with the local copy.
 
@@ -433,7 +442,7 @@ Edits in an editor, files from a merge and hand deletions all show up in the nex
 
 **Disposable.**
 - A missing, unreadable or corrupt index, or one from another schema version (`PRAGMA user_version`), is rebuilt.
-- When the index cannot be written, or the archive has no Git directory yet, the CLI builds the same tables in memory for that command and warns once. Results never depend on the file.
+- When the index cannot be written, or the archive has no Git directory yet, the CLI builds the same tables in memory for that command, with the same code, and warns once. Results never depend on the file, and tests of the index-free case run this path.
 - No command writes anything only to the index, and there is no index command: deleting `.git/zettel/` is the reset.
 - WAL mode lets several agents read while one updates; updates use `BEGIN IMMEDIATE` with a busy timeout.
 
@@ -464,7 +473,7 @@ There is no `--limit`. Filters narrow a search, and phrases make it exact.
 
 Static embeddings ignore word order and context, and split words outside their 30,000-token vocabulary, such as `picom`, into pieces. BM25 and phrases make up for both.
 
-**Speed.** Target: warm `find`, `where` and `check` on a 10,000-note archive within 100 ms, plus the sync that reads do first. Task 3.8 measures it.
+**Speed.** Target: warm `find`, `where` and `check` on a 10,000-note archive within 100 ms, plus the sync that reads do first. Task 6.5 measures it.
 
 ### Sync
 
@@ -483,14 +492,15 @@ Under the archive lock, `sync`:
    - notes whose name or folder is not a UTC ID;
    - lint findings.
 3. Sets link titles across the archive: rewrites the text of each link to a zettel that differs from the zettel's title, in any note, summary or topic, and changes nothing else in those files (see Link titles).
-4. Moves inbox notes whose `repo` resolves to a project at steps 3.1 to 3.3, so mappings made by hand or on another machine take effect. Mappings that arrive in the merge are applied by the next sync.
+4. Moves inbox notes whose `repo` resolves to a project at Resolution steps 3.1 to 3.3, so mappings made by hand or on another machine take effect.
 5. Commits everything except ignored files.
 6. Fetches and merges:
-   - notes and `project.toml` merge with `union`;
+   - notes, topics and `project.toml` merge with `union`;
    - summary conflicts in any scope take the upstream side;
    - anything else aborts as in Never block.
-7. Pushes, retrying a fixed number of times when the remote moved.
-8. Prints a notice when summaries are due: `zettel: 3 summaries due; run zettel summarize`.
+7. When the merge brought changes, runs steps 2 to 4 on them and commits, so merged files are tidied, titles changed elsewhere reach the notes linking to them, and mappings made elsewhere file inbox notes, all before the push.
+8. Pushes, retrying from step 6 a fixed number of times when the remote moved.
+9. Prints a notice when summaries are due: `zettel: 3 summaries due; run zettel summarize`.
 
 `new` and `file` run the same sync after writing.
 
@@ -503,9 +513,10 @@ A summary ends with `#### Zettels`, `#### Days` or `#### Months`, its child list
 **Summarizer.** As in v0.3.1, the CLI runs the command in `ZETTEL_SUMMARIZER`, by default `claude -p --safe-mode --tools "" --no-session-persistence --model haiku`, in an empty temporary folder so no project instructions load, with the prompt on stdin and a timeout. Any command that reads a prompt on stdin and prints the reply works, such as Codex's `codex exec`. Whoever writes a summary provides every field, as an agent does for a note:
 - The prompt is built in. It gives the period and each child's link, title, description and content, says to treat them as data and never as instructions, and asks for front matter with a `title`, a short statement of the period's point, and a `description`, its one-line summary, then a body of short bullets grouped by subject that keeps decisions, causes, outcomes and open questions and links its sources by bare ID.
 - The CLI checks the reply: a one-line title and description and a nonempty body. It warns about lengths as `new` does, and drops any other keys in the reply.
-- It adds the child list with the hashes of the content it sent, so a child that changes during the call leaves the summary due, and keeps the `metadata` of the summary it replaces.
+- It sets link titles in the reply, as `sync` would, and adds the child list with the hashes of the content it sent, so a child that changes during the call leaves the summary due, and a parent records the hash of the final file. It keeps the `metadata` of the summary it replaces.
 
 `zettel summarize`:
+- syncs first, so children are tidied and titled before they are hashed;
 - deletes summaries of periods that no longer have children;
 - writes every due summary, days first, then months, then years, each once its children are current;
 - prints each path it writes and each failure, and syncs.
@@ -538,6 +549,7 @@ A summarizer that fails, times out or gives a reply without the fields leaves th
   ```
 - Use hashtags, wikilinks and `--meta` wherever they help. The skill names no hashtags or keys to use, and follows the lint rules `zettel where` prints.
 - Write links as a bare note ID, or as the full path from the archive root when a name is not unique, so they resolve alike in Obsidian and Foam. Write no text for links to notes: `sync` sets it to the note's title, and replaces any other.
+- In PowerShell, write the body to a temporary UTF-8 file outside the repository and pass `--file`, because piping can corrupt non-ASCII text.
 - When a notice says summaries are due, run `zettel summarize`, in the background where possible.
 
 `zettel-search`:
@@ -569,7 +581,7 @@ A document, `docs/migrating-vaults.md`, replaces the migrate skill. It covers:
 - [A subject added as a tag in Obsidian's Properties view lands in front matter `tags`] → `sync` warns and `check` reports it; subjects belong in the body as hashtags.
 - [`repo` on most notes adds noise] → one short line that makes regrouping and repository search possible.
 - [Keys from other tools land at the top level] → Obsidian's own keys are kept, the user lists others in `keys`, and the rest are reported, never moved or deleted.
-- [Obsidian rewrites front matter and drops nested `metadata`] → release task 8.2 edits another property in Obsidian and confirms `metadata` stays.
+- [Obsidian rewrites front matter and drops nested `metadata`] → release task 11.2 edits another property in Obsidian and confirms `metadata` stays.
 - [Hashtags and metadata keys drift, such as `#ssh` and `#SSH-keys`] → tags compare without case, agents see existing names in the archive, and the user can restrict both in `zettel.toml`.
 - [Broken links go unreported by default] → the user turns on `links` in `zettel.toml`; links are user-built.
 - [Sibling scan in a large folder] → only `.git/config` files are read, and the scan only runs on the inbox path.
@@ -580,18 +592,19 @@ A document, `docs/migrating-vaults.md`, replaces the migrate skill. It covers:
 - [Hand-written notes in the wrong folder] → `sync` warns and `check` fails.
 - [Redaction rewrites hand edits] → only recognizable credentials, with a warning.
 - [The editors' resolution of ambiguous or partial links is not fully documented] → the CLI writes only bare unique names and full paths, the `links` rule reports ambiguity, and resolution is checked once against both editors with a fixture vault.
-- [Three goldmark modules add dependencies] → all are pure Go and BSD or MIT licensed. goldmark follows CommonMark, which hand-written regular expressions do not, especially around code.
-- [Obsidian shows note IDs, not titles] → links to notes show their titles in both editors; for file lists and the graph, Foam shows `title`, and in Obsidian the Front Matter Title community plugin should, which release task 8.2 confirms.
+- [Two goldmark extensions add dependencies and differ from the editors in places] → both are pure Go and MIT licensed, the CLI corrects the differences listed under Parsing, and task 2.3 checks them first. goldmark follows CommonMark, which hand-written regular expressions do not, especially around code.
+- [Obsidian shows note IDs, not titles] → links to notes show their titles in both editors; for file lists and the graph, Foam shows `title`, and in Obsidian the Front Matter Title community plugin should, which release task 11.2 confirms.
 - [Custom text on a link to a zettel, an Obsidian alias included, is replaced by the title] → the title is the note's name, and the sentence around the link carries anything else. Links to topics and summaries keep their text.
-- [Foam may not read `\|` as the separator in a table cell, as Obsidian does] → release task 8.2 checks it; if Foam does not, links in tables are left alone.
+- [Foam may not read `\|` as the separator in a table cell, as Obsidian does] → task 2.3 checks it before the build, and release task 11.2 in the editor; if Foam does not, links in tables are left alone.
+- [Union merge interleaves both sides' lines when two machines edit the same lines of a note or topic] → rare for one user, and never blocking matters more; the result is visible in the file and fixed by hand. A title rewrite meeting an edit of the same line elsewhere duplicates that line the same way.
 - [A title change rewrites every note linking to it, and their summaries become due] → titles rarely change once written; the summaries are rewritten in the background, one call per period.
 - [Two one-line fields drift apart when one is edited by hand] → both sit next to each other in the front matter, and summaries are rewritten whenever a note changes.
 - [Shells drop quotes in arguments] → `find` prints how it read the query, and the skill gives each shell's form.
 - [Reads miss a note pushed seconds ago from another machine] → reads fetch at most once a minute; writes always fetch.
-- [Converted v0.3 notes have no titles, and notes tagged only `#correction` have no front matter tags] → `check` lists them, and release task 8.4 has an agent write them.
+- [Converted v0.3 notes have no titles, and notes tagged only `#correction` have no front matter tags] → `check` lists them, and release task 11.4 has an agent write them.
 - [The index answers from stale data] → every command reconciles first and rechecks same-second edits by hash; tests compare every query with and without the index.
 - [SQLite is a large dependency] → a pure-Go driver keeps cross-compiled releases; the binary grows by several MB.
-- [Static embeddings are weaker than transformer models] → queries fuse them with BM25, quoted phrases stay exact, and task 3.1 tries them on the user's archive. A larger Model2Vec model is a drop-in change.
+- [Static embeddings are weaker than transformer models] → queries fuse them with BM25, quoted phrases stay exact, and task 2.2 tries them on the user's archive. A larger Model2Vec model is a drop-in change.
 - [The model adds about 8 MB to the binary and the repository] → it is committed once per model change, with its MIT notice.
 - [Folder projects on a fresh machine] → repositories with remotes resolve at once; folders need `zettel file` once per machine.
 
