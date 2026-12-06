@@ -1,0 +1,43 @@
+## Why
+
+The archive should be one repository whose top-level folders are projects and an inbox, matched to Git repositories, branches and worktrees on any machine. The CLI should keep only what agents get wrong (UTC IDs, project lookup, hashes, Git merging), do everything else implicitly, and tell the agent where a note went and what to do next, so agents think less.
+
+## What Changes
+
+- **BREAKING** Project archives inside repositories are removed, with mirroring, `--user` and `init --project`.
+- **BREAKING** Every top-level folder of the archive is a project, except `inbox/`, which holds notes that belong to no project yet. The root holds no notes, summaries or topics. A project has a synced `project.toml` listing repositories, with patterns and optional branches, and a gitignored `project.local.toml` listing this machine's folders.
+- Ownership: the Markdown (hashtags and wikilinks included), tag names and `metadata` are 100% user-built; everything else is 100% strict and opinionated, with no settings. The CLI never suggests tags, links or metadata keys, never changes them except to redact credentials, and judges them only by lint rules the user writes.
+- **BREAKING** Notes use YAML front matter with a closed key set in a fixed order: `title`, `description`, `labels`, `reference` (`<repository>@<branch>`, the form of a project entry, when written in a repository with a remote), `tags` and `metadata`. There is no project key; the folder is the project. `sync` moves any other top-level key, such as Obsidian's `aliases`, into `metadata`.
+- **BREAKING** The v0.3 one-line summary becomes two required one-line fields set by `new --title` and `--description`: `title`, a short statement of the note's point in the style of Andy Matuschak's note titles, which Foam and publishers show as the note's name; and `description`, the note's summary. Converted v0.3 notes keep their summary as `description` and get titles written once at release.
+- Notes may carry `metadata`, a free YAML mapping. `new --meta <key>=<value>` sets it and `find --meta` searches it.
+- **BREAKING** The CLI becomes `new`, `find`, `where`, `file`, `sync`, `check`, `summarize` and `--version`. Removed: `init`, `list`, `path`, `append`, `version`, `--at`, `--no-sync`, `--dry-run`.
+- The project comes from the current directory: repository and branch, then folder. Naming a project with `--project` or `zettel file` creates it when it is new. Notes from unknown repositories go to the inbox with ranked suggestions, and `zettel file` maps a repository or folder to a project and moves its inbox notes.
+- Links and tags follow Obsidian's and Foam's syntax: wikilinks with headings, blocks, display text, embeds and paths; nested, case-insensitive hashtags; front matter `tags`. They are parsed with a CommonMark parser, so code is never read as links or tags. Links the CLI writes resolve the same way in both editors; links in bodies are never rewritten.
+- **BREAKING** Labels are typed: a front matter `labels` field written on one line in the set's order (`labels: [decision, problem]`) whose values come from a fixed set (`decision`, `discovery`, `problem`, `question`, `idea`, `reference`, `correction`, `checkpoint`), which were hashtags before. The set is the same for every note type and cannot be extended. Every zettel needs at least one, and `new` requires `--label`. Hashtags become free tags.
+- An optional `zettel.toml` at the archive root lets the user lint user-built content: allowed tags, allowed `metadata` keys, and link checks. Without it nothing user-built is checked; findings warn and never stop a write.
+- The CLI never blocks on archive state: it creates the folder, runs `git init`, writes `.gitattributes` and `.gitignore`, commits, pushes when there is a remote, and warns instead of failing.
+- `sync` tidies the strict parts of changed notes (front matter, line endings, credential redaction; never the body), warns about missing or unknown labels, lint findings and misplaced files, files inbox notes whose repository now has a project, and points out repositories that collect inbox notes. `check` runs the checks over the whole archive.
+- `find` searches by local date, label, tag, metadata, backlink and reference, and by a query, `find <query>`. The query ranks notes by their words, using SQLite FTS5 with BM25 and English stemming, and by meaning, using a small static embedding model built into the CLI with no service or download. Quoted phrases make it exact. `where` gives an agent its project, repositories, latest summary and recent notes in one call.
+- A local SQLite index in `.git/zettel/` makes every query fast. The Markdown files stay the only source of truth: the index holds only data derived from them, is never committed, is rebuilt when missing, stale or from another version, and deleting it changes nothing but speed.
+- Summaries stay daily, monthly and yearly, per project and for the inbox, but agents write them: `summarize` prints what is due with its inputs, and `summarize --write` saves a summary with its hashed references. The CLI no longer runs a language model.
+- Skills: `zettel-write` and `zettel-search` replace `zettel-capture` and `zettel-recall`. `zettel-migrate` is removed; migrating the user's existing vaults is a documented plan.
+
+## Capabilities
+
+### New Capabilities
+- `index`: the disposable SQLite index, its freshness and rebuilds, and embeddings.
+- `project-folders`: project folders and their config, how a directory resolves to a project, suggestions for unknown repositories, `zettel file` and inbox filing.
+
+### Modified Capabilities
+- `archive`: note format with typed `labels`, `reference`, `tags` and `metadata`, user-built content and lint rules, Markdown parsing, Obsidian- and Foam-compatible tags and links, portable links, `new` output, `find` with text and meaning search, `where`, `check`; `append` removed.
+- `sync`: implicit Git setup, never blocking, tidying changed notes, reads sync first, union merge of notes and project config.
+- `summaries`: per project and inbox, written by agents.
+- `agent-plugin`: renamed skills, project behaviour, no migrate skill.
+- `migration`: removed.
+- `project-archive`: removed.
+
+## Impact
+
+- CLI: most of `main.go`, `project.go` and the summarizer are replaced; the first outside dependencies are `github.com/BurntSushi/toml`, goldmark, the `go.abhg.dev/goldmark` wikilink, hashtag and frontmatter extensions, and a pure-Go SQLite driver. The blink-8M Model2Vec model (MIT, about 8 MB as int8) is built into the binary.
+- Skills, generated plugin and Codex skills, README, release 0.4.0, a vault migration document.
+- The user's archive moves its root notes and summaries into `inbox/` once, at release.

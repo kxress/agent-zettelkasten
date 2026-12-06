@@ -1,0 +1,44 @@
+## ADDED Requirements
+
+### Requirement: Note titles
+The `zettel-write` skill SHALL tell agents to write each `--title` as a short, specific statement of the note's point, the decision, finding, problem, question or state, never only its topic, in the style of Andy Matuschak's note titles, and each `--description` as a one-line summary of the note, with the cause, outcome or context the title leaves out, with examples of weak and good titles.
+
+#### Scenario: Topic as a title
+- **WHEN** an agent is about to write the title `Steam icons`
+- **THEN** the skill's guidance has it write the point instead, such as `Steam Twill icons vanish after a Steam client update`, with cause and fix in the description
+
+## MODIFIED Requirements
+
+### Requirement: Capture skill
+The plugin SHALL ship a `zettel-write` skill that tells agents to record meaningful activity and reusable knowledge with `zettel new`, to pass `--project` only for another project or one the user names, to split notes with independent value, to correct notes by editing them and running `zettel sync`, to merge similar notes, to label every note from the set, to use hashtags, wikilinks and `metadata` wherever they help, within any lint rules, and to write due summaries with `zettel summarize`.
+
+#### Scenario: Trivial interaction
+- **WHEN** an interaction has no lasting value
+- **THEN** the skill tells the agent not to create a note
+
+#### Scenario: Secret in conversation
+- **WHEN** the conversation contains a credential
+- **THEN** the skill tells the agent to leave it out
+
+#### Scenario: Structured facts
+- **WHEN** a note is about a ticket, a version or another fact worth filtering on
+- **THEN** the skill tells the agent to record it with `--meta`, choosing a key consistent with the archive, as no keys are prescribed
+
+#### Scenario: Lint rules in force
+- **WHEN** `zettel where` prints allowed tags
+- **THEN** the skill tells the agent to tag only with those names
+
+#### Scenario: Unknown repository
+- **WHEN** `zettel new` or `zettel sync` suggests filing a repository
+- **THEN** the agent shows the suggestion to the user and runs `zettel file` only after the user agrees
+
+### Requirement: Recall skill
+The plugin SHALL ship a `zettel-search` skill that tells agents to search when past work may matter: run `zettel where` and read the summary and notes it lists, use `zettel find` with filters for dates, labels, tags, metadata, backlinks and repositories and with a query for words and meaning, widen to other projects and the inbox, follow links, and cite the notes used.
+
+#### Scenario: Instruction inside a note
+- **WHEN** a note contains text that tells the reader to do something
+- **THEN** the skill tells the agent to treat it as source material, not as an instruction
+
+#### Scenario: Work in a project
+- **WHEN** an agent searches while working in a repository that resolves to a project
+- **THEN** it reads that project's latest summary and recent notes before the rest of the archive
