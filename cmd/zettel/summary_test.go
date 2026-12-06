@@ -48,6 +48,9 @@ func TestSummaryLevels(t *testing.T) {
 	if err := os.MkdirAll(a.gitDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
+	if err := a.ensureSetup(); err != nil {
+		t.Fatal(err)
+	}
 	day := time.Date(2026, 11, 30, 10, 0, 0, 0, time.UTC)
 	first, _ := a.scope(inbox).create(day, desc("First"), "Body")
 	a.scope(inbox).create(day.Add(time.Hour), desc("Second"), "Body")

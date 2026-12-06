@@ -29,10 +29,25 @@ func (a archive) ensureSetup() error {
 	return nil
 }
 
-func addLines(path, lines string) error {
+// settingsProblems reports Git settings lines that the next sync adds.
+func (a archive) settingsProblems() []string {
+	var out []string
+	if _, err := os.Stat(a.gitDir); err != nil {
+		return nil // the first commit sets Git up
+	}
+	for _, f := range []struct{ name, lines string }{{".gitattributes", attributes}, {".gitignore", ignored}} {
+		if missing, _, _ := missingLines(filepath.Join(a.dir, f.name), f.lines); len(missing) > 0 {
+			out = append(out, fmt.Sprintf("%s: missing %s; the next sync adds it", f.name, strings.Join(missing, ", ")))
+		}
+	}
+	return out
+}
+
+// missingLines lists the lines a file lacks, and returns its text with LF.
+func missingLines(path, lines string) ([]string, string, error) {
 	data, err := os.ReadFile(path)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return err
+		return nil, "", err
 	}
 	text := strings.ReplaceAll(string(data), "\r\n", "\n")
 	have := map[string]bool{}
@@ -44,6 +59,14 @@ func addLines(path, lines string) error {
 		if !have[l] {
 			missing = append(missing, l)
 		}
+	}
+	return missing, text, nil
+}
+
+func addLines(path, lines string) error {
+	missing, text, err := missingLines(path, lines)
+	if err != nil {
+		return err
 	}
 	if len(missing) == 0 {
 		return nil
@@ -160,10 +183,7 @@ func (a archive) tidyFile(rel string, keys []string) ([]string, error) {
 // projectForRepo finds the scope whose entries claim a note's `repo`, as
 // resolution does: the most specific kind of entry, and only one scope.
 func projectForRepo(repo string, scopes []scope, configs map[string]projectConfig) (string, bool) {
-	remote, branch := repo, ""
-	if i := strings.LastIndex(repo, "@"); i > 0 {
-		remote, branch = repo[:i], repo[i+1:]
-	}
+	remote, branch := parseRepo(repo)
 	best := noMatch
 	var names []string
 	for _, s := range scopes {

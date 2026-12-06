@@ -36,7 +36,7 @@ func openUserArchive() (archive, error) {
 		if err := initArchive(dir, ""); err != nil {
 			return archive{}, err
 		}
-		fmt.Fprintln(os.Stderr, "zettel: created an archive at", dir, "; add a remote with `git remote add origin <url>` to sync it")
+		fmt.Fprintln(stderr, "zettel: created an archive at "+dir+"; add a remote with `git remote add origin <url>` to sync it")
 	}
 	return userArchive(dir), nil
 }
@@ -90,6 +90,9 @@ func (s scope) create(now time.Time, fm frontMatter, body string) (string, error
 	}
 	content := header + "\n" + strings.TrimSpace(body) + "\n"
 	for t := now; ; t = t.Add(time.Millisecond) {
+		if s.archive.idTakenElsewhere(t, s.name) {
+			continue
+		}
 		path := s.notePath(t)
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 			return "", err
@@ -214,8 +217,11 @@ func (a archive) check() ([]string, int, error) {
 			return nil, 0, err
 		}
 		problems = append(problems, p...)
+		_, p = s.loadProject()
+		problems = append(problems, p...)
 		notes += s.count()
 	}
+	problems = append(problems, a.settingsProblems()...)
 	ix, err := a.openIndex()
 	if err != nil {
 		return nil, 0, err
@@ -243,4 +249,18 @@ func (a archive) rel(path string) string {
 		return path
 	}
 	return filepath.ToSlash(rel)
+}
+
+// idTakenElsewhere reports whether another scope has a note with t's ID, as
+// IDs are unique across the archive.
+func (a archive) idTakenElsewhere(t time.Time, except string) bool {
+	entries, _ := os.ReadDir(a.dir)
+	for _, e := range entries {
+		if e.IsDir() && e.Name() != except && e.Name()[0] != '.' {
+			if _, err := os.Stat(a.scope(e.Name()).notePath(t)); err == nil {
+				return true
+			}
+		}
+	}
+	return false
 }

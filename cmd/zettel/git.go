@@ -251,8 +251,8 @@ func initArchive(dir, remote string) error {
 				return err
 			}
 		}
-	case len(entries) > 0:
-		return fmt.Errorf("%s is not empty and is not a Git repository", dir)
+	case len(entries) > 0 && remote != "":
+		return fmt.Errorf("%s is not empty and is not a Git repository, so it cannot be cloned into", dir)
 	case remote != "":
 		if err := os.MkdirAll(filepath.Dir(dir), 0o755); err != nil {
 			return err

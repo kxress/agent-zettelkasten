@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -17,11 +18,20 @@ const version = "0.3.1"
 
 const usage = `usage: zettel <command>
 
-  new --title <text> --description <text> --tag <tag>... [--file <f>] [--meta <key>=<value>]...
-                                     create a note; the body comes from stdin or a file
-  sync                               commit, merge and push
-  summarize                          write the daily, monthly and yearly summaries that are due
-  check                              report malformed notes and summaries
+  new --title <text> --description <text> --tag <tag>... [--meta <key>=<value>]... [--file <f>] [--project <p>]
+        create a note in the project this folder resolves to; the body comes from stdin or a file
+  find [<query>...] [--date <d>] [--tag <t>]... [--meta <k>[=<v>]]... [--links-to <x>] [--repo <r>] [--project <p> | --all]
+        list notes, newest first, or ranked by a query; "quoted phrases" must appear
+  where
+        show this folder's project, its latest notes, the tags, hashtags and metadata keys in use
+  file <project> [<repo> | @<branch> | <path>]
+        map this repository or folder, or the one given, to a project, creating it if new
+  sync
+        tidy, commit, merge and push
+  summarize
+        write the daily, monthly and yearly summaries that are due
+  check
+        report problems anywhere in the archive
   --help, --version
 
 The archive is ZETTEL_HOME, or zettelkasten in your Documents folder; it is
@@ -51,9 +61,6 @@ func main() {
 }
 
 func run(command string, args []string) error {
-	flags := flag.NewFlagSet(command, flag.ContinueOnError)
-	var title, description, file string
-	var meta, tags repeated
 	switch command {
 	case "help", "-h", "--help":
 		fmt.Print(help())
@@ -61,25 +68,17 @@ func run(command string, args []string) error {
 	case "--version":
 		fmt.Println(version)
 		return nil
-	case "new":
-		flags.StringVar(&title, "title", "", "a short statement of the note's point")
-		flags.StringVar(&description, "description", "", "one line that summarizes the note")
-		flags.StringVar(&description, "summary", "", "the v0.3 name of --description")
-		flags.StringVar(&file, "file", "", "read the body from a UTF-8 file")
-		flags.Var(&tags, "tag", "a tag from the set, repeatable")
-		flags.Var(&meta, "meta", "set a metadata key: <key>=<value>, repeatable")
-	case "sync", "check", "summarize":
+	case "new", "find", "where", "file", "sync", "check", "summarize":
 	default:
 		return fmt.Errorf("unknown command %q\n%s", command, help())
 	}
-	if err := flags.Parse(args); err != nil {
+	if slices.ContainsFunc(args, func(a string) bool { return a == "-h" || a == "-help" || a == "--help" }) {
+		fmt.Print(help())
+		return nil
+	}
+	dir, err := os.Getwd()
+	if err != nil {
 		return err
-	}
-	if flags.NArg() > 0 {
-		return fmt.Errorf("unexpected argument %q", flags.Arg(0))
-	}
-	if command == "summarize" {
-		return summarize()
 	}
 	a, err := openUserArchive()
 	if err != nil {
@@ -87,55 +86,35 @@ func run(command string, args []string) error {
 	}
 	switch command {
 	case "new":
-		tagList, err := newTags(tags)
-		if err != nil {
-			return err
-		}
-		for i, pair := range meta {
-			// Quote a redacted value, or `[REDACTED]` would read as a list.
-			key, value, _ := strings.Cut(pair, "=")
-			if out := clean(value); out != value {
-				meta[i] = key + "='" + strings.ReplaceAll(out, "'", "''") + "'"
-			}
-		}
-		metadata, err := metadataBlock(meta)
-		if err != nil {
-			return err
-		}
-		body, err := readBody(file)
-		if err != nil {
-			return err
-		}
-		fm := frontMatter{title: strings.TrimSpace(clean(title)), description: strings.TrimSpace(clean(description)), tags: tagList, repo: noteRepo(a)}
-		if metadata.text != "" {
-			fm.blocks = []block{metadata}
-		}
-		_, long := fm.textIssues(true)
-		for _, w := range long {
-			fmt.Fprintln(os.Stderr, "zettel: warning:", w.message)
-		}
-		path, err := a.scope(inbox).create(time.Now(), fm, clean(body))
-		if err != nil {
-			return err
-		}
-		fmt.Println(path)
-		warn(a.sync())
-		notice()
+		return newNote(a, dir, args)
+	case "find":
+		return find(a, dir, args)
+	case "where":
+		return whereCmd(a, dir, args)
+	case "file":
+		return fileCmd(a, dir, args)
+	}
+	if len(args) > 0 {
+		return fmt.Errorf("unexpected argument %q", args[0])
+	}
+	switch command {
+	case "summarize":
+		return summarize(a)
 	case "sync":
 		// Never blocks: local work is committed, and the reason is a warning.
 		if err := a.sync(); err != nil {
-			fmt.Fprintln(os.Stderr, "zettel: warning: not synced:", err)
+			warnf("not synced: %v", err)
 		}
-		notice()
+		notice(a)
 	case "check":
 		problems, notes, err := a.check()
 		if err != nil {
 			return err
 		}
 		for _, p := range problems {
-			fmt.Println(p)
+			fmt.Fprintln(stdout, p)
 		}
-		fmt.Printf("checked %d notes in %s\n", notes, a.dir)
+		fmt.Fprintf(stdout, "checked %d notes in %s\n", notes, a.dir)
 		if len(problems) > 0 {
 			return fmt.Errorf("%d problems", len(problems))
 		}
@@ -144,20 +123,16 @@ func run(command string, args []string) error {
 }
 
 // summarize pulls, rebuilds the summaries that are due and syncs them.
-func summarize() error {
-	u, err := openUserArchive()
-	if err != nil {
-		return err
-	}
+func summarize(u archive) error {
 	if err := u.sync(); err != nil {
-		fmt.Fprintln(os.Stderr, "zettel: warning: working from the local copy:", err)
+		warnf("working from the local copy: %v", err)
 	}
 	run, err := summarizer()
 	if err != nil {
 		return err
 	}
-	n, err := u.summarize(time.Now(), run, func(p string) { fmt.Fprintln(os.Stderr, "zettel: writing the", p, "summary") })
-	fmt.Printf("%d summaries written\n", n)
+	n, err := u.summarize(time.Now(), run, func(p string) { fmt.Fprintln(stderr, "zettel: writing the", p, "summary") })
+	fmt.Fprintf(stdout, "%d summaries written\n", n)
 	if n > 0 {
 		err = errors.Join(err, u.sync())
 	}
@@ -165,13 +140,9 @@ func summarize() error {
 }
 
 // notice says when summaries are due. It never calls a model.
-func notice() {
-	u, err := openUserArchive()
-	if err != nil {
-		return
-	}
+func notice(u archive) {
 	if due, err := u.due(time.Now()); err == nil && len(due) > 0 {
-		fmt.Fprintf(os.Stderr, "zettel: %d summaries are due; run `zettel summarize`\n", len(due))
+		fmt.Fprintf(stderr, "zettel: %d summaries are due; run `zettel summarize`\n", len(due))
 	}
 }
 

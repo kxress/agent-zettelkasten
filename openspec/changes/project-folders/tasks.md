@@ -66,11 +66,11 @@
 
 ## 9. Commands
 
-- [ ] 9.1 `new` with required `--title`, `--description` and `--tag`, `--meta`, `--file`, `--project`, an ID unused in every scope, absolute path, scope and reason output, suggestions, lint warnings, summary notice and implicit sync
-- [ ] 9.2 `find [<query>...]` listing zettels only, printing the archive folder, then paths from the root with local time, title, description and snippets, newest first without a query; `--date` days, months, years and ranges, `--tag` matching front matter tags and hashtags, `--meta <k>[=<v>]` matching values and list items, `--links-to`, `--repo`, `--project` and `--all`; every scope, said in the output, when the directory resolves to no project; syncing first
-- [ ] 9.3 `where` overview with the tag set's meanings, hashtags and `metadata` keys in use and lint rules, syncing first
-- [ ] 9.4 `file <project> [<repo> | @<branch> | <path>]`: entries, branch patterns, `inbox`, moving entries between scopes, moving inbox notes, sync
-- [ ] 9.5 `check` over every scope: placement, front matter, unknown and repeated keys, front matter tags, lint findings, summaries, folder names, project config, `zettel.toml`, Git settings files
+- [x] 9.1 `new` with required `--title`, `--description` and `--tag`, `--meta`, `--file`, `--project`, an ID unused in every scope, absolute path, scope and reason output, suggestions, lint warnings, summary notice and implicit sync
+- [x] 9.2 `find [<query>...]` listing zettels only, printing the archive folder, then paths from the root with local time, title, description and snippets, newest first without a query; `--date` days, months, years and ranges, `--tag` matching front matter tags and hashtags, `--meta <k>[=<v>]` matching values and list items, `--links-to`, `--repo`, `--project` and `--all`; every scope, said in the output, when the directory resolves to no project; syncing first
+- [x] 9.3 `where` overview with the tag set's meanings, hashtags and `metadata` keys in use and lint rules, syncing first
+- [x] 9.4 `file <project> [<repo> | @<branch> | <path>]`: entries, branch patterns, `inbox`, moving entries between scopes, moving inbox notes, sync
+- [x] 9.5 `check` over every scope: placement, front matter, unknown and repeated keys, front matter tags, lint findings, summaries, folder names, project config, `zettel.toml`, Git settings files
 - [ ] 9.6 `summarize`: keep the `ZETTEL_SUMMARIZER` runner; sync first; new prompt with each child's link, title, description and content, asking for front matter with `title` and `description` and a body; check the reply, set link titles in it, add the child list with note titles and the hashes sent, keep `metadata`; write days, then months, then years; delete empty-period summaries; warn on failures and leave them due
 - [ ] 9.7 Tests for each command, including a summary cascade inside a project with a fake summarizer, a reply that links a note by bare ID leaving nothing due after one run, a reply without a title, and summaries going due when notes move between scopes
 
