@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"go.yaml.in/yaml/v3"
 )
@@ -372,4 +373,28 @@ func scalar(s string) *yaml.Node {
 		return nil
 	}
 	return &yaml.Node{Kind: yaml.ScalarNode, Value: s}
+}
+
+// Lengths over which a title or description draws a warning.
+const (
+	titleWarnLength       = 80
+	descriptionWarnLength = 200
+)
+
+// textIssues returns the missing title or description of a zettel or
+// summary as reports, and lengths over the limits as warnings.
+func (fm frontMatter) textIssues(needTitle bool) (reports, warnings []fmIssue) {
+	for _, f := range []struct {
+		key, value string
+		limit      int
+		need       bool
+	}{{"title", fm.title, titleWarnLength, needTitle}, {"description", fm.description, descriptionWarnLength, true}} {
+		switch n := utf8.RuneCountInString(f.value); {
+		case n == 0 && f.need:
+			reports = append(reports, fmIssue{f.key, fmt.Sprintf("no `%s`", f.key)})
+		case n > f.limit:
+			warnings = append(warnings, fmIssue{f.key, fmt.Sprintf("the %s is %d characters, over %d", f.key, n, f.limit)})
+		}
+	}
+	return reports, warnings
 }

@@ -17,7 +17,7 @@ const version = "0.3.1"
 
 const usage = `usage: zettel <command>
 
-  new --summary <text> --tag <tag>... [--file <f>] [--meta <key>=<value>]...
+  new --title <text> --description <text> --tag <tag>... [--file <f>] [--meta <key>=<value>]...
                                      create a note; the body comes from stdin or a file
   sync                               commit, merge and push
   summarize                          write the daily, monthly and yearly summaries that are due
@@ -52,7 +52,7 @@ func main() {
 
 func run(command string, args []string) error {
 	flags := flag.NewFlagSet(command, flag.ContinueOnError)
-	var summary, file string
+	var title, description, file string
 	var meta, tags repeated
 	switch command {
 	case "help", "-h", "--help":
@@ -62,7 +62,9 @@ func run(command string, args []string) error {
 		fmt.Println(version)
 		return nil
 	case "new":
-		flags.StringVar(&summary, "summary", "", "one-line standalone summary")
+		flags.StringVar(&title, "title", "", "a short statement of the note's point")
+		flags.StringVar(&description, "description", "", "one line that summarizes the note")
+		flags.StringVar(&description, "summary", "", "the v0.3 name of --description")
 		flags.StringVar(&file, "file", "", "read the body from a UTF-8 file")
 		flags.Var(&tags, "tag", "a tag from the set, repeatable")
 		flags.Var(&meta, "meta", "set a metadata key: <key>=<value>, repeatable")
@@ -104,9 +106,13 @@ func run(command string, args []string) error {
 		if err != nil {
 			return err
 		}
-		fm := frontMatter{description: strings.TrimSpace(clean(summary)), tags: tagList, repo: noteRepo(a)}
+		fm := frontMatter{title: strings.TrimSpace(clean(title)), description: strings.TrimSpace(clean(description)), tags: tagList, repo: noteRepo(a)}
 		if metadata.text != "" {
 			fm.blocks = []block{metadata}
+		}
+		_, long := fm.textIssues(true)
+		for _, w := range long {
+			fmt.Fprintln(os.Stderr, "zettel: warning:", w.message)
 		}
 		path, err := a.scope(inbox).create(time.Now(), fm, clean(body))
 		if err != nil {

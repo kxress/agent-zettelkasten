@@ -145,6 +145,10 @@ func TestEmptyFrontMatter(t *testing.T) {
 }
 
 func desc(s string) frontMatter {
+	return frontMatter{title: s, description: s, tags: []string{"progress"}}
+}
+
+func descOnly(s string) frontMatter {
 	return frontMatter{description: s, tags: []string{"progress"}}
 }
 
@@ -187,5 +191,27 @@ func TestMetadataMustBeAMapping(t *testing.T) {
 		if got := len(fm.metadataIssues()) > 0; got != bad {
 			t.Errorf("%q: issue %v", in, got)
 		}
+	}
+}
+
+func TestTextIssues(t *testing.T) {
+	reports, warnings := descOnly("d").textIssues(true)
+	if len(reports) != 1 || reports[0].message != "no `title`" || len(warnings) != 0 {
+		t.Errorf("missing title: %v %v", reports, warnings)
+	}
+	if reports, _ := descOnly("d").textIssues(false); len(reports) != 0 {
+		t.Errorf("title not needed: %v", reports)
+	}
+	fm := frontMatter{title: strings.Repeat("é", 95), description: strings.Repeat("d", 200)}
+	if reports, warnings := fm.textIssues(true); len(reports) != 0 || len(warnings) != 1 || warnings[0].message != "the title is 95 characters, over 80" {
+		t.Errorf("long title: %v %v", reports, warnings)
+	}
+}
+
+func TestQuotedTitle(t *testing.T) {
+	out, _ := frontMatter{title: "#decision: keep master", description: "d"}.render()
+	fm, _, issues, _ := splitNote(out + "\nBody\n")
+	if fm.title != "#decision: keep master" || len(issues) > 0 {
+		t.Errorf("%q %v\n%s", fm.title, issues, out)
 	}
 }

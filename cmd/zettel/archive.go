@@ -77,9 +77,12 @@ func (s scope) notePath(t time.Time) string {
 
 // create writes a new note, moving to the next free millisecond on collision.
 func (s scope) create(now time.Time, fm frontMatter, body string) (string, error) {
+	fm.title = strings.TrimSpace(fm.title)
 	fm.description = strings.TrimSpace(fm.description)
-	if fm.description == "" || strings.ContainsAny(fm.description, "\r\n") {
-		return "", errors.New("--summary must be one non-empty line")
+	for flag, value := range map[string]string{"--title": fm.title, "--description": fm.description} {
+		if value == "" || strings.ContainsAny(value, "\r\n") {
+			return "", fmt.Errorf("%s must be one non-empty line", flag)
+		}
 	}
 	header, err := fm.render()
 	if err != nil {
@@ -136,9 +139,8 @@ func checkZettel(path string) []string {
 	}
 	fm = convertOld(fm, body)
 	var out []string
-	if fm.description == "" {
-		out = append(out, "no description")
-	}
+	missing, _ := fm.textIssues(true)
+	issues = append(issues, missing...)
 	issues = append(issues, zettelTagIssues(fm)...)
 	issues = append(issues, fm.metadataIssues()...)
 	for _, i := range issues {

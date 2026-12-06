@@ -28,7 +28,7 @@ func TestCreateUsesUTCAndAvoidsCollisions(t *testing.T) {
 		t.Errorf("second = %s", second)
 	}
 	data, _ := os.ReadFile(first)
-	if string(data) != "---\ndescription: First\ntags: [progress]\n---\n\nBody\n" {
+	if string(data) != "---\ntitle: First\ndescription: First\ntags: [progress]\n---\n\nBody\n" {
 		t.Errorf("content = %q", data)
 	}
 	if problems, _, err := a.check(); err != nil || len(problems) != 0 {
