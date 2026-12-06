@@ -68,10 +68,9 @@ func TestConcurrentWritersConverge(t *testing.T) {
 	mustSync(t, two)
 	mustSync(t, one)
 	for _, a := range []archive{one, two} {
-		notes, err := a.list(time.Now().Add(-time.Hour), time.Now().Add(time.Hour))
 		// Two machines can pick the same millisecond; the union merge then keeps both bodies.
-		if err != nil || len(notes) < each {
-			t.Errorf("%s has %d notes, %v", a.dir, len(notes), err)
+		if n := a.count(); n < each {
+			t.Errorf("%s has %d notes", a.dir, n)
 		}
 		if status, _ := a.git("status", "--porcelain"); status != "" {
 			t.Errorf("dirty: %s", status)
@@ -92,15 +91,17 @@ func TestNoteConflictKeepsBothSides(t *testing.T) {
 	}
 	mustSync(t, one)
 	mustSync(t, two)
-	id := strings.TrimSuffix(filepath.Base(path), ".md")
+	rel, _ := filepath.Rel(one.dir, path)
 	for a, text := range map[archive]string{one: "from one", two: "from two"} {
-		if _, err := a.append(id, text); err != nil {
+		f, err := os.OpenFile(filepath.Join(a.dir, rel), os.O_APPEND|os.O_WRONLY, 0)
+		if err != nil {
 			t.Fatal(err)
 		}
+		f.WriteString("\n" + text + "\n")
+		f.Close()
 	}
 	mustSync(t, one)
 	mustSync(t, two)
-	rel, _ := filepath.Rel(one.dir, path)
 	if got := read(t, two, rel); !strings.Contains(got, "from one") || !strings.Contains(got, "from two") {
 		t.Errorf("merged note = %q", got)
 	}
@@ -161,7 +162,7 @@ func TestOfflineKeepsCommit(t *testing.T) {
 	one.git("remote", "set-url", "origin", strings.TrimSpace(url))
 	mustSync(t, one)
 	mustSync(t, two)
-	if notes, _ := two.list(time.Now().Add(-time.Hour), time.Now().Add(time.Hour)); len(notes) != 1 {
-		t.Errorf("notes = %v", notes)
+	if n := two.count(); n != 1 {
+		t.Errorf("notes = %d", n)
 	}
 }

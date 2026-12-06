@@ -17,27 +17,27 @@ const version = "0.3.1"
 
 const usage = `usage: zettel <command>
 
-  init [remote]                      create the archive, or clone it
   new --summary <text> [--file <f>]  create a note; the body comes from stdin or a file
-      [--at <time>] [--no-sync]      use an RFC 3339 time or note ID; write without syncing
-  append [--file <f>] <id>           add to a note that is not summarized yet
-  list [--from <date>] [--to <date>] list notes by local date (default: today)
-  path [id]                          print the archive directory, or a note's path
   sync                               commit, merge and push
-  summarize [--dry-run]              write the daily, monthly and yearly summaries that are due
+  summarize                          write the daily, monthly and yearly summaries that are due
   check                              report malformed notes and summaries
-  version
+  --help, --version
 
-The archive is ZETTEL_HOME, or zettelkasten in your Documents folder.
+The archive is ZETTEL_HOME, or zettelkasten in your Documents folder; it is
+created on first use.
 
 summarize runs ZETTEL_SUMMARIZER, or
 ` + defaultSummarizer + `,
 with the prompt on stdin.
+
+Front matter tags, one or more per note, from this fixed set:
 `
+
+func help() string { return usage + tagGuide() }
 
 func main() {
 	if len(os.Args) < 2 {
-		fmt.Fprint(os.Stderr, usage)
+		fmt.Fprint(os.Stderr, help())
 		os.Exit(2)
 	}
 	if err := run(os.Args[1], os.Args[2:]); err != nil {
@@ -51,59 +51,29 @@ func main() {
 
 func run(command string, args []string) error {
 	flags := flag.NewFlagSet(command, flag.ContinueOnError)
-	var summary, file, from, to, at string
-	var noSync, dryRun bool
-	maxArgs := 0
+	var summary, file string
 	switch command {
 	case "help", "-h", "--help":
-		fmt.Print(usage)
+		fmt.Print(help())
+		return nil
+	case "--version":
+		fmt.Println(version)
 		return nil
 	case "new":
 		flags.StringVar(&summary, "summary", "", "one-line standalone summary")
 		flags.StringVar(&file, "file", "", "read the body from a UTF-8 file")
-		flags.StringVar(&at, "at", "", "note time, RFC 3339 or a note ID (default: now)")
-		flags.BoolVar(&noSync, "no-sync", false, "write the note without committing; run sync later")
-	case "append":
-		flags.StringVar(&file, "file", "", "read the text from a UTF-8 file")
-		maxArgs = 1
-	case "list":
-		flags.StringVar(&from, "from", "", "first local date, YYYY-MM-DD")
-		flags.StringVar(&to, "to", "", "last local date, YYYY-MM-DD")
-	case "init":
-		maxArgs = 1
-	case "path":
-		maxArgs = 1
-	case "summarize":
-		flags.BoolVar(&dryRun, "dry-run", false, "list the summaries that are due without writing them")
-	case "sync", "check", "version":
+	case "sync", "check", "summarize":
 	default:
-		return fmt.Errorf("unknown command %q\n%s", command, usage)
+		return fmt.Errorf("unknown command %q\n%s", command, help())
 	}
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
-	if flags.NArg() > maxArgs {
-		return fmt.Errorf("unexpected argument %q", flags.Arg(maxArgs))
+	if flags.NArg() > 0 {
+		return fmt.Errorf("unexpected argument %q", flags.Arg(0))
 	}
-
-	switch command {
-	case "version":
-		fmt.Println(version)
-		return nil
-	case "init":
-		dir, err := archiveDir()
-		if err != nil {
-			return err
-		}
-		if err := initArchive(dir, flags.Arg(0)); err != nil {
-			return err
-		}
-		fmt.Println(dir)
-		return userArchive(dir).sync()
-	}
-
 	if command == "summarize" {
-		return summarize(dryRun)
+		return summarize()
 	}
 	a, err := openUserArchive()
 	if err != nil {
@@ -111,75 +81,17 @@ func run(command string, args []string) error {
 	}
 	switch command {
 	case "new":
-		when, err := parseTime(at, time.Now())
-		if err != nil {
-			return err
-		}
 		body, err := readBody(file)
 		if err != nil {
 			return err
 		}
-		path, err := a.create(when, clean(summary), clean(body))
+		path, err := a.create(time.Now(), clean(summary), clean(body))
 		if err != nil {
 			return err
 		}
 		fmt.Println(path)
-		if !noSync {
-			warn(a.sync())
-			notice()
-		}
-	case "append":
-		if flags.NArg() != 1 {
-			return errors.New("append needs a note ID")
-		}
-		body, err := readBody(file)
-		if err != nil {
-			return err
-		}
-		release, err := a.lock()
-		if err != nil {
-			return err
-		}
-		defer release()
-		// Pull first: another machine may have summarized the note already.
-		pullErr := a.syncLocked()
-		path, err := a.append(flags.Arg(0), clean(body))
-		if err != nil {
-			return err
-		}
-		fmt.Println(path)
-		if pullErr != nil {
-			warn(errors.Join(pullErr, a.commitUnlessMerging()))
-			return nil
-		}
-		warn(a.syncLocked())
-		release()
+		warn(a.sync())
 		notice()
-	case "list":
-		start, end, err := localRange(from, to, time.Now())
-		if err != nil {
-			return err
-		}
-		notes, err := a.list(start, end)
-		if err != nil {
-			return err
-		}
-		for _, n := range notes {
-			fmt.Printf("%s  %s  %s\n", n.id, n.time.Local().Format("2006-01-02 15:04"), n.summary)
-		}
-	case "path":
-		if flags.NArg() == 0 {
-			fmt.Println(a.dir)
-			return nil
-		}
-		t, err := parseID(flags.Arg(0))
-		if err != nil {
-			return err
-		}
-		if _, err := os.Stat(a.notePath(t)); err != nil {
-			return err
-		}
-		fmt.Println(a.notePath(t))
 	case "sync":
 		if err := a.sync(); err != nil {
 			return err
@@ -202,20 +114,13 @@ func run(command string, args []string) error {
 }
 
 // summarize pulls, rebuilds the summaries that are due and syncs them.
-func summarize(dryRun bool) error {
+func summarize() error {
 	u, err := openUserArchive()
 	if err != nil {
 		return err
 	}
 	if err := u.sync(); err != nil {
 		fmt.Fprintln(os.Stderr, "zettel: warning: working from the local copy:", err)
-	}
-	if dryRun {
-		due, err := u.due(time.Now())
-		for _, p := range due {
-			fmt.Println(p)
-		}
-		return err
 	}
 	run, err := summarizer()
 	if err != nil {
@@ -238,21 +143,6 @@ func notice() {
 	if due, err := u.due(time.Now()); err == nil && len(due) > 0 {
 		fmt.Fprintf(os.Stderr, "zettel: %d summaries are due; run `zettel summarize`\n", len(due))
 	}
-}
-
-// parseTime accepts an RFC 3339 time or a note ID; empty means now.
-func parseTime(at string, now time.Time) (time.Time, error) {
-	if at == "" {
-		return now, nil
-	}
-	if t, err := parseID(at); err == nil {
-		return t, nil
-	}
-	t, err := time.Parse(time.RFC3339Nano, at)
-	if err != nil {
-		return t, fmt.Errorf("--at must be an RFC 3339 time or a note ID, got %q", at)
-	}
-	return t, nil
 }
 
 func readBody(file string) (string, error) {

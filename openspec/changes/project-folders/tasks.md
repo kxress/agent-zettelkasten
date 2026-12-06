@@ -1,7 +1,7 @@
 ## 1. Remove
 
 - [x] 1.1 Delete `project.go`, `project_test.go`, mirroring, `--user`, `archive.project` and the two-archive lock order
-- [ ] 1.2 Remove `init`, `list`, `path`, `append`, the `version` command, `--at`, `--no-sync` and `--dry-run`; add `--version` and `--help`, with the tag set's meanings in `--help`
+- [x] 1.2 Remove `init`, `list`, `path`, `append`, the `version` command, `--at`, `--no-sync` and `--dry-run`; add `--version` and `--help`, with the tag set's meanings in `--help`
 
 ## 2. Spike
 
