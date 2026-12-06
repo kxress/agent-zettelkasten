@@ -124,6 +124,29 @@ func readSummary(path string) (string, error) {
 	return fm.description, nil
 }
 
+// checkZettel lists what is wrong with one zettel's front matter.
+func checkZettel(path string) []string {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return []string{err.Error()}
+	}
+	fm, body, issues, ok := splitNote(string(data))
+	if !ok {
+		return []string{"no front matter"}
+	}
+	fm = convertOld(fm, body)
+	var out []string
+	if fm.description == "" {
+		out = append(out, "no description")
+	}
+	issues = append(issues, zettelTagIssues(fm)...)
+	issues = append(issues, fm.metadataIssues()...)
+	for _, i := range issues {
+		out = append(out, i.message)
+	}
+	return out
+}
+
 // check returns one message per malformed note in the scope.
 func (s scope) check() ([]string, error) {
 	var problems []string
@@ -145,8 +168,8 @@ func (s scope) check() ([]string, error) {
 			problems = append(problems, rel+": name or folder does not match a UTC timestamp")
 			return nil
 		}
-		if _, err := readSummary(path); err != nil {
-			problems = append(problems, rel+": "+err.Error())
+		for _, msg := range checkZettel(path) {
+			problems = append(problems, rel+": "+msg)
 		}
 		return nil
 	})

@@ -17,7 +17,7 @@ const version = "0.3.1"
 
 const usage = `usage: zettel <command>
 
-  new --summary <text> [--file <f>] [--meta <key>=<value>]...
+  new --summary <text> --tag <tag>... [--file <f>] [--meta <key>=<value>]...
                                      create a note; the body comes from stdin or a file
   sync                               commit, merge and push
   summarize                          write the daily, monthly and yearly summaries that are due
@@ -53,7 +53,7 @@ func main() {
 func run(command string, args []string) error {
 	flags := flag.NewFlagSet(command, flag.ContinueOnError)
 	var summary, file string
-	var meta repeated
+	var meta, tags repeated
 	switch command {
 	case "help", "-h", "--help":
 		fmt.Print(help())
@@ -64,6 +64,7 @@ func run(command string, args []string) error {
 	case "new":
 		flags.StringVar(&summary, "summary", "", "one-line standalone summary")
 		flags.StringVar(&file, "file", "", "read the body from a UTF-8 file")
+		flags.Var(&tags, "tag", "a tag from the set, repeatable")
 		flags.Var(&meta, "meta", "set a metadata key: <key>=<value>, repeatable")
 	case "sync", "check", "summarize":
 	default:
@@ -84,6 +85,10 @@ func run(command string, args []string) error {
 	}
 	switch command {
 	case "new":
+		tagList, err := newTags(tags)
+		if err != nil {
+			return err
+		}
 		for i, pair := range meta {
 			// Quote a redacted value, or `[REDACTED]` would read as a list.
 			key, value, _ := strings.Cut(pair, "=")
@@ -99,7 +104,7 @@ func run(command string, args []string) error {
 		if err != nil {
 			return err
 		}
-		fm := frontMatter{description: strings.TrimSpace(clean(summary)), repo: noteRepo(a)}
+		fm := frontMatter{description: strings.TrimSpace(clean(summary)), tags: tagList, repo: noteRepo(a)}
 		if metadata.text != "" {
 			fm.blocks = []block{metadata}
 		}

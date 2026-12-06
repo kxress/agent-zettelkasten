@@ -126,6 +126,9 @@ func parseFrontMatter(header string) (frontMatter, []fmIssue) {
 				issues = append(issues, fmIssue{"tags", "`tags` is not valid YAML: " + err.Error()})
 				continue
 			}
+			if !plainTags(node) {
+				issues = append(issues, fmIssue{"tags", "`tags` must be a list of names"})
+			}
 			fm.tags = append(fm.tags, tagValues(node)...)
 		default:
 			value := plainValue(b)
@@ -195,6 +198,22 @@ func tagValues(n *yaml.Node) []string {
 	return out
 }
 
+// plainTags reports whether tags is a name, a list of names or empty.
+func plainTags(n *yaml.Node) bool {
+	switch n.Kind {
+	case yaml.ScalarNode:
+		return true
+	case yaml.SequenceNode:
+		for _, item := range n.Content {
+			if item.Kind != yaml.ScalarNode {
+				return false
+			}
+		}
+		return true
+	}
+	return false
+}
+
 // isUnknown reports whether a top-level key is neither strict nor kept.
 func isUnknown(key string, extra []string) bool {
 	return key != "" && !slices.Contains(strictKeys, key) && !slices.Contains(keptKeys, key) && !slices.Contains(extra, key)
@@ -229,7 +248,7 @@ func (fm frontMatter) render() (string, error) {
 		case "tags":
 			if len(fm.tags) > 0 {
 				value = &yaml.Node{Kind: yaml.SequenceNode, Style: yaml.FlowStyle}
-				for _, t := range fm.tags {
+				for _, t := range orderTags(fm.tags) {
 					value.Content = append(value.Content, &yaml.Node{Kind: yaml.ScalarNode, Value: t})
 				}
 			}

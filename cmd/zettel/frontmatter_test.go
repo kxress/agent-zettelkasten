@@ -38,7 +38,7 @@ func TestFrontMatterOrderAndKeptBlocks(t *testing.T) {
 	want := "---\n" +
 		"title: picom blur hides Steam's popup menus\n" +
 		"description: Steam's menus are override-redirect windows\n" +
-		"tags: [problem, discovery]\n" +
+		"tags: [discovery, problem]\n" +
 		"repo: github.com/kxress/steam-twill@steam-theme\n" +
 		"metadata:\n" +
 		"  # where it came from\n" +
@@ -144,7 +144,9 @@ func TestEmptyFrontMatter(t *testing.T) {
 	}
 }
 
-func desc(s string) frontMatter { return frontMatter{description: s} }
+func desc(s string) frontMatter {
+	return frontMatter{description: s, tags: []string{"progress"}}
+}
 
 func TestMetadataFlags(t *testing.T) {
 	b, err := metadataBlock([]string{"ticket=42", "source.kind=interview", "source.when=2026-12-03", "labels=[a, b]", "ok=true", "note=Fix: use x", "ticket=43", "empty="})
