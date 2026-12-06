@@ -21,8 +21,8 @@
 
 ## 4. Index
 
-- [ ] 4.1 `index.db` in `.git/zettel/`: files, tags marked as front matter or hashtag, `metadata` as JSON, links with their text and table flag, headings and blocks, path suffixes, FTS5; `user_version`; WAL, busy timeout and `BEGIN IMMEDIATE` updates
-- [ ] 4.2 Freshness: stat walk, parsing new and changed files, 2-second recheck by content hash, deletions; rebuild when missing, corrupt or from another version; the in-memory fallback, with one warning, running the same code
+- [x] 4.1 `index.db` in `.git/zettel/`: files, tags marked as front matter or hashtag, `metadata` as JSON, links with their text and table flag, headings and blocks, path suffixes, FTS5; `user_version`; WAL, busy timeout and `BEGIN IMMEDIATE` updates
+- [x] 4.2 Freshness: stat walk, parsing new and changed files, 2-second recheck by content hash, deletions; rebuild when missing, corrupt or from another version; the in-memory fallback, with one warning, running the same code; the vector column stays empty until 6.3
 
 ## 5. Hashtags, links and lint
 
