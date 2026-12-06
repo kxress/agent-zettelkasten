@@ -76,9 +76,9 @@
 
 ## 10. Skills and docs
 
-- [ ] 10.1 `zettel-write` replacing `zettel-capture`: find before writing; titles as short statements of the point with the weak and good examples, descriptions as the one-line summary; the tags, hashtags, links and metadata guide, with notes linked by bare ID and no text; the body in a UTF-8 file with `--file` in PowerShell; `--project` only for existing projects; filing and `zettel file inbox`; `zettel summarize` in the background when due
-- [ ] 10.2 `zettel-search` replacing `zettel-recall`, with `find` filters and queries, `find <id>`, the `query:` line and the quoting form for Bash, PowerShell 7 and Windows PowerShell 5.1
-- [ ] 10.3 Remove `zettel-migrate`; regenerate the plugin and Codex skills
+- [x] 10.1 `zettel-write` replacing `zettel-capture`: find before writing; titles as short statements of the point with the weak and good examples, descriptions as the one-line summary; the tags, hashtags, links and metadata guide, with notes linked by bare ID and no text; the body in a UTF-8 file with `--file` in PowerShell; `--project` only for existing projects; filing and `zettel file inbox`; `zettel summarize` in the background when due
+- [x] 10.2 `zettel-search` replacing `zettel-recall`, with `find` filters and queries, `find <id>`, the `query:` line and the quoting form for Bash, PowerShell 7 and Windows PowerShell 5.1
+- [x] 10.3 Remove `zettel-migrate`; regenerate the plugin and Codex skills
 - [ ] 10.4 README: the ownership principle, layout, note format, the tag set and its meanings, `repo`, `metadata`, kept keys, hashtags and links, link titles, `zettel.toml`, the disposable index and search, the summarizer, opening the archive in Obsidian or Foam, projects and entries, resolution, filing, CLI, cloning on another machine
 - [ ] 10.5 `docs/migrating-vaults.md` for the user's existing vaults
 
