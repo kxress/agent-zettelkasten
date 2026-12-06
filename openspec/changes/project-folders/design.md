@@ -453,6 +453,20 @@ Edits in an editor, files from a merge and hand deletions all show up in the nex
 - No command writes anything only to the index, and there is no index command: deleting `.git/zettel/` is the reset.
 - WAL mode lets several agents read while one updates; updates use `BEGIN IMMEDIATE` with a busy timeout.
 
+**Driver.** [`modernc.org/sqlite`](https://pkg.go.dev/modernc.org/sqlite), SQLite translated to pure Go. Task 2.1 compared it with `github.com/ncruces/go-sqlite3`, SQLite compiled to WebAssembly, on klap0-devuan. The test used 10,000 generated notes of about 270 words each, an FTS5 table with `porter unicode61 remove_diacritics 2`, WAL, and 256-byte vectors:
+
+| | modernc v1.64.0 | ncruces v0.38.2 |
+|---|---|---|
+| binary, stripped | 6.7 MB | 9.5 MB |
+| build the 10,000 notes | 0.94 s | 0.97 s |
+| open and first FTS query | 2.2 ms | 3.5 ms |
+| BM25 top 20 with snippet | 17 ms | 21 ms |
+| phrase, all matches | 4.2 ms | 5.0 ms |
+| `json_extract` filter | 20 ms | 20 ms |
+| scan all 10,000 vectors | 16 ms | 15 ms |
+
+Both drivers stem `configuring` to `configure`, match `naive` to `naïve`, run JSON functions and WAL, and cross-compile from Linux to windows/amd64 and darwin/arm64 without cgo. modernc has FTS5 built in. ncruces needs its separate `ext/fts5` package registered on every connection through `driver.Open`. modernc is smaller and somewhat faster, so the CLI uses it. The database took 69 MB, or about 7 KB per note, most of it FTS.
+
 **Search.** `find <query>` searches titles, descriptions and bodies, code included. It has no flags of its own and no syntax beyond quotes:
 - Each `"quoted phrase"` must appear. The other words rank the notes.
 - Two rankings are fused by reciprocal rank:

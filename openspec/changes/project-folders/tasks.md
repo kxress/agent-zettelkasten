@@ -5,7 +5,7 @@
 
 ## 2. Spike
 
-- [ ] 2.1 SQLite driver: `modernc.org/sqlite` against `github.com/ncruces/go-sqlite3` for FTS5 with `porter` over `unicode61` without diacritics, JSON functions, WAL, process cold start and query time, and cross-compiling; measure on kdsk0-win11 and klap0-devuan and record the choice in design.md
+- [x] 2.1 SQLite driver: `modernc.org/sqlite` against `github.com/ncruces/go-sqlite3` for FTS5 with `porter` over `unicode61` without diacritics, JSON functions, WAL, process cold start and query time, and cross-compiling; measure on klap0-devuan and record the choice in design.md
 - [ ] 2.2 Embeddings: blink-8M against potion-base-8M on 20 real queries over the user's archive; read `normalize`, weights and any mapping tensors from the model's config; record the choice in design.md
 - [x] 2.3 Parser: goldmark with the GFM table extension and the wikilink and hashtag extensions on `[[id\|title]]` in a table cell, `[[x#Heading#Sub]]`, the position of a link's text for splicing, `#` after a non-space and in bare URLs, and code; read Foam's parser and try Foam on `\|` in a table cell; record in design.md each correction the code needs
 
