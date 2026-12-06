@@ -128,7 +128,7 @@ func readSummary(path string) (string, error) {
 }
 
 // checkZettel lists what is wrong with one zettel's front matter.
-func checkZettel(path string) []string {
+func checkZettel(path string, keys []string) []string {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return []string{err.Error()}
@@ -143,6 +143,7 @@ func checkZettel(path string) []string {
 	issues = append(issues, missing...)
 	issues = append(issues, zettelTagIssues(fm)...)
 	issues = append(issues, fm.metadataIssues()...)
+	issues = append(issues, fm.unknownKeys(keys)...)
 	for _, i := range issues {
 		out = append(out, i.message)
 	}
@@ -150,7 +151,7 @@ func checkZettel(path string) []string {
 }
 
 // check returns one message per malformed note in the scope.
-func (s scope) check() ([]string, error) {
+func (s scope) check(keys []string) ([]string, error) {
 	var problems []string
 	root := filepath.Join(s.dir, "zettels")
 	problems = append(problems, s.checkSummaries()...)
@@ -170,7 +171,7 @@ func (s scope) check() ([]string, error) {
 			problems = append(problems, rel+": name or folder does not match a UTC timestamp")
 			return nil
 		}
-		for _, msg := range checkZettel(path) {
+		for _, msg := range checkZettel(path, keys) {
 			problems = append(problems, rel+": "+msg)
 		}
 		return nil
@@ -204,14 +205,34 @@ func (a archive) check() ([]string, int, error) {
 	if err != nil {
 		return nil, 0, err
 	}
+	cfg, cfgProblems := a.loadConfig()
+	problems = append(problems, cfgProblems...)
 	notes := 0
 	for _, s := range scopes {
-		p, err := s.check()
+		p, err := s.check(cfg.Keys)
 		if err != nil {
 			return nil, 0, err
 		}
 		problems = append(problems, p...)
 		notes += s.count()
+	}
+	ix, err := a.openIndex()
+	if err != nil {
+		return nil, 0, err
+	}
+	defer ix.Close()
+	files, err := ix.strings("SELECT path FROM files WHERE kind != 'file' ORDER BY path")
+	if err != nil {
+		return nil, 0, err
+	}
+	for _, rel := range files {
+		findings, err := ix.lint(cfg.Lint, rel)
+		if err != nil {
+			return nil, 0, err
+		}
+		for _, f := range findings {
+			problems = append(problems, rel+": "+f)
+		}
 	}
 	return problems, notes, nil
 }

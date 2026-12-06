@@ -1,0 +1,6 @@
+keys = ["publish"]
+
+[lint]
+tags = ["steam", "ssh"]
+metadata = ["ticket", "source"]
+links = true
