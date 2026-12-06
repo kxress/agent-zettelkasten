@@ -193,7 +193,7 @@ A fixed bug is `problem` and `discovery`. Finished work with nothing learned is 
 - **Note kinds:** a note is a zettel, a summary or a topic. Every zettel has front matter tags, summaries have none, and topics' front matter is free.
 
 **Links.** The CLI reads every form both editors write:
-- `[[x]]`, `[[x|text]]`;
+- `[[x]]`, `[[x|text]]`, and `[[x\|text]]` in table cells, where a bare `|` would split the cell;
 - `[[x#Heading]]`, `[[x#Heading#Sub]]`, `[[x#^block]]`, `[[#Heading]]`;
 - `![[x]]` embeds of any of them.
 
@@ -219,8 +219,9 @@ For example: `[[20261203T155100123Z]]`, `[[desktop/summaries/daily/2026/12/2026-
 - A heading link shows `<title> > <heading>`, as Obsidian does for a link without text: `[[20261203T155100123Z#Cause|picom blur hides Steam's popup menus > Cause]]`. A block link shows the title.
 - Any other text is replaced, Obsidian aliases included: the title is the note's name, and the sentence around the link says the rest.
 - `[`, `]` and `|` are dropped from the title, because they would end the link.
+- In a table cell the separator is written `\|`, as Obsidian does: `| [[20261203T155100123Z\|picom blur hides Steam's popup menus]] |`. A link already written with a bare `|`, which splits the cell, is repaired the same way.
 - Every `sync` compares each link to a zettel with its target's current title, using the links in the index, and rewrites the files that differ. A title edited in an editor or merged from another machine thus updates every note linking to it, and those notes' summaries become due, as after any edit. The text comes only from the files, so the result is the same without the index.
-- Left alone: embeds, whose text Obsidian reads as a size or caption; links in table cells, where `|` splits the cell; links to summaries, topics and other files, whose names are readable; links to IDs that no note has; and links to zettels without a title, until one is written.
+- Left alone: embeds, whose text Obsidian reads as a size or caption; links to summaries, because a summary's title changes each time it is rewritten, which would change the notes linking to it and make their summaries due again; links to topics and other files, whose names are readable; links to IDs that no note has; and links to zettels without a title, until one is written.
 - `sync` fixes the text, so `check` does not report it.
 
 Foam's link reference definitions are off by default in Foam and are not generated; existing ones are left alone.
@@ -582,6 +583,7 @@ A document, `docs/migrating-vaults.md`, replaces the migrate skill. It covers:
 - [Three goldmark modules add dependencies] → all are pure Go and BSD or MIT licensed. goldmark follows CommonMark, which hand-written regular expressions do not, especially around code.
 - [Obsidian shows note IDs, not titles] → links to notes show their titles in both editors; for file lists and the graph, Foam shows `title`, and in Obsidian the Front Matter Title community plugin should, which release task 8.2 confirms.
 - [Custom text on a link to a zettel, an Obsidian alias included, is replaced by the title] → the title is the note's name, and the sentence around the link carries anything else. Links to topics and summaries keep their text.
+- [Foam may not read `\|` as the separator in a table cell, as Obsidian does] → release task 8.2 checks it; if Foam does not, links in tables are left alone.
 - [A title change rewrites every note linking to it, and their summaries become due] → titles rarely change once written; the summaries are rewritten in the background, one call per period.
 - [Two one-line fields drift apart when one is edited by hand] → both sit next to each other in the front matter, and summaries are rewritten whenever a note changes.
 - [Shells drop quotes in arguments] → `find` prints how it read the query, and the skill gives each shell's form.

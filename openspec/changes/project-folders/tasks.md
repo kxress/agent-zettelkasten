@@ -14,12 +14,12 @@
 - [ ] 2.7 Hashtags: Obsidian syntax, nesting, case-insensitive matching; user-built, no suggestions or reports without a lint rule; `find --tag` matching front matter tags and hashtags alike
 - [ ] 2.8 Links: all forms, resolution by root path, relative path, unique suffix and folder index; broken, ambiguous, heading and block checks only under the `links` lint rule
 - [ ] 2.9 Portable links in everything the CLI writes; link targets in bodies never changed
-- [ ] 2.10 Compatibility fixture vault covering the cases in Obsidian's and Foam's docs: `#1984`, `#y1984`, nested tags, one-line front matter `tags` listed with the hashtags in both editors' tag panes, nested `metadata`, `aliases`, code, URLs, `[[x#Heading#Sub]]`, `[[x#^block]]`, `[[id|title]]`, `[[id#Heading|title > Heading]]`, `![[x]]`, `[[/x]]`, `[[../x]]`, suffixes, folder index, ambiguous names
+- [ ] 2.10 Compatibility fixture vault covering the cases in Obsidian's and Foam's docs: `#1984`, `#y1984`, nested tags, one-line front matter `tags` listed with the hashtags in both editors' tag panes, nested `metadata`, `aliases`, code, URLs, `[[x#Heading#Sub]]`, `[[x#^block]]`, `[[id|title]]`, `[[id#Heading|title > Heading]]`, `[[id\|title]]` in a table, `![[x]]`, `[[/x]]`, `[[../x]]`, suffixes, folder index, ambiguous names
 - [ ] 2.11 IDs unique across scopes in `new`
 - [ ] 2.12 `title` and `description`: required one-line strings on zettels and summaries, length warnings over 80 and 200 characters, v0.3 summary converted to `description`, `check` for missing ones
 - [ ] 2.13 `zettel.toml`: `keys`, and `[lint]` with `tags` (hashtags only, the tag set always allowed, nested allowed, case-insensitive), `metadata` and `links`; invalid for unknown keys and strict fields; findings as warnings in `new`/`sync`, reports in `check`, rules printed by `where`
 - [ ] 2.14 Tests: user-built content untouched by tidy (hard line breaks, links, `metadata` order, kept and unknown keys), no reports without `zettel.toml`, each lint rule, a strict-field lint rule rejected, a `tags` rule not extending the tag set
-- [ ] 2.15 Link titles: set the text of every wikilink resolving to a zettel to its title (`<title> > <heading>` for heading links, title only for block links), replacing other text and dropping `[`, `]` and `|`; skip embeds, table cells, links to other files or missing IDs and zettels without a title; tests for a new note, a title edited by hand, a title arriving in a merge, custom text, each skipped case, and the same output with the index deleted
+- [ ] 2.15 Link titles: set the text of every wikilink resolving to a zettel to its title (`<title> > <heading>` for heading links, title only for block links), replacing other text and dropping `[`, `]` and `|`; `\|` as the separator in table cells, read and written, repairing a bare `|`; skip embeds, links to summaries, topics and other files, missing IDs and zettels without a title; tests for a new note, a title edited by hand, a title arriving in a merge, custom text, a table cell, each skipped case, and the same output with the index deleted
 
 ## 3. Index and search
 
@@ -73,7 +73,7 @@
 ## 8. Release
 
 - [ ] 8.1 Version 0.4.0 in the CLI and plugin; `mise run check` on kdsk0-win11 and klap0-devuan
-- [ ] 8.2 Open the fixture vault in Obsidian and in Foam and confirm every link and tag resolves as `zettel check` says, that `[[id|title]]` links show the title in both, that editing another property in Obsidian keeps nested `metadata`, and that Foam, and Obsidian with the Front Matter Title plugin, show titles
+- [ ] 8.2 Open the fixture vault in Obsidian and in Foam and confirm every link and tag resolves as `zettel check` says, that `[[id|title]]` links show the title in both, `[[id\|title]]` in a table cell included, that editing another property in Obsidian keeps nested `metadata`, and that Foam, and Obsidian with the Front Matter Title plugin, show titles
 - [ ] 8.3 Tag v0.4.0; install the binary, plugin and Codex skills on both machines, removing the old skill names
 - [ ] 8.4 Move the archive's root `zettels/` and `summaries/` into `inbox/` and sync; have an agent write the titles and tags `check` lists as missing
 - [ ] 8.5 With the user, file agent-zettelkasten, steam-twill, dotfiles and qhostty-deb into projects and move their existing notes

@@ -202,6 +202,10 @@ The CLI SHALL read `[[x]]` with optional `#Heading`, `#^block` and `|text`, and 
 - **WHEN** `links` is on and a note links to `[[20261203T155100123Z#Cause]]`, which has no `Cause` heading
 - **THEN** `zettel sync` warns and `zettel check` reports it
 
+#### Scenario: Link text in a table
+- **WHEN** a table cell holds `[[20261203T155100123Z\|text]]`
+- **THEN** the link resolves to that note with the text `text`
+
 #### Scenario: Block link and embed
 - **WHEN** a note has `![[20261203T155100123Z#^fix]]` and that note has a line ending in `^fix`
 - **THEN** the link resolves
@@ -214,7 +218,7 @@ Links the CLI writes SHALL be a bare name when it is unique in the archive, othe
 - **THEN** the summary links that day as `[[desktop/summaries/daily/2026/12/2026-12-03]]`
 
 ### Requirement: Link titles
-`zettel sync`, which `new` and `summarize` run before committing, SHALL set the text of every wikilink to a zettel, in any note, summary or topic, to that zettel's `title`, as `[[<target>|<title>]]`, or `<title> > <heading>` for a heading link. It SHALL replace other text, drop `[`, `]` and `|` from the title, and leave alone embeds, links in table cells, links to other files or missing IDs, and links to zettels without a title. `zettel check` MUST NOT report link text.
+`zettel sync`, which `new` and `summarize` run before committing, SHALL set the text of every wikilink to a zettel, in any note, summary or topic, to that zettel's `title`, as `[[<target>|<title>]]`, or `<title> > <heading>` for a heading link. It SHALL replace other text, drop `[`, `]` and `|` from the title, write the separator as `\|` in table cells, and leave alone embeds, links to other files or missing IDs, and links to zettels without a title. `zettel check` MUST NOT report link text.
 
 #### Scenario: Agent links by ID
 - **WHEN** an agent runs `zettel new` with a body linking `[[20261203T155100123Z]]`
@@ -232,8 +236,12 @@ Links the CLI writes SHALL be a bare name when it is unique in the archive, othe
 - **WHEN** a note links `[[20261203T155100123Z#Cause]]`
 - **THEN** `zettel sync` writes `[[20261203T155100123Z#Cause|picom blur hides Steam's popup menus > Cause]]`
 
+#### Scenario: Link in a table
+- **WHEN** a table cell holds `[[20261203T155100123Z]]`
+- **THEN** `zettel sync` writes `[[20261203T155100123Z\|picom blur hides Steam's popup menus]]`, so the cell stays whole
+
 #### Scenario: Links left alone
-- **WHEN** a note has `![[20261203T155100123Z]]`, `[[desktop/topics/reporting]]`, a link in a table cell and a link to an ID that no note has
+- **WHEN** a note has `![[20261203T155100123Z]]`, `[[desktop/topics/reporting]]`, `[[desktop/summaries/daily/2026/12/2026-12-03]]` and a link to an ID that no note has
 - **THEN** `zettel sync` leaves all four unchanged
 
 ### Requirement: Lint rules
