@@ -124,8 +124,11 @@ func readSummary(path string) (string, error) {
 	if !ok {
 		return "", errors.New("no front matter")
 	}
+	if fm.title == "" {
+		return "", errors.New("no `title`")
+	}
 	if fm.description == "" {
-		return "", errors.New("no description")
+		return "", errors.New("no `description`")
 	}
 	return fm.description, nil
 }

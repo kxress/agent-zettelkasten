@@ -93,10 +93,15 @@ func (a archive) summarize(now time.Time, run func(prompt string) (string, error
 	if err != nil {
 		return 0, err
 	}
+	ix, err := a.openIndex()
+	if err != nil {
+		return 0, err
+	}
+	defer ix.Close()
 	written := 0
 	var errs []error
 	for _, s := range scopes {
-		n, err := s.summarize(now, run, func(p string) { progress(s.name + " " + p) })
+		n, err := s.summarize(now, ix, run, func(p string) { progress(s.name + " " + p) })
 		written += n
 		if err != nil {
 			errs = append(errs, fmt.Errorf("%s: %w", s.name, err))

@@ -220,27 +220,14 @@ func (ix *index) setLinkTitles(now time.Time) ([]string, error) {
 		}
 		text := strings.ReplaceAll(string(data), "\r\n", "\n")
 		_, body, _, _ := splitNote(text)
-		var edits []textEdit
-		for _, l := range parseBody([]byte(body)).links {
-			if l.embed || l.target == "" {
-				continue
-			}
-			found, err := ix.resolve(rel, l.target)
-			if err != nil {
-				return changed, err
-			}
-			if len(found) != 1 || found[0].kind != "zettel" || cleanTitle(found[0].title) == "" {
-				continue
-			}
-			if want := linkText(found[0].title, l); !l.hasText || l.text != want {
-				edits = append(edits, textEdit{l, want})
-			}
+		titled, err := ix.titleLinks(rel, body)
+		if err != nil {
+			return changed, err
 		}
-		if len(edits) == 0 {
+		if titled == body {
 			continue
 		}
-		head := text[:len(text)-len(body)]
-		out := head + string(spliceLinkTexts([]byte(body), edits))
+		out := text[:len(text)-len(body)] + titled
 		if err := os.WriteFile(file, []byte(out), 0o644); err != nil {
 			return changed, err
 		}
@@ -250,4 +237,29 @@ func (ix *index) setLinkTitles(now time.Time) ([]string, error) {
 		return changed, ix.refresh(now)
 	}
 	return changed, nil
+}
+
+// titleLinks sets the text of each link to a zettel in a body, written at
+// rel, to the zettel's title.
+func (ix *index) titleLinks(rel, body string) (string, error) {
+	var edits []textEdit
+	for _, l := range parseBody([]byte(body)).links {
+		if l.embed || l.target == "" {
+			continue
+		}
+		found, err := ix.resolve(rel, l.target)
+		if err != nil {
+			return body, err
+		}
+		if len(found) != 1 || found[0].kind != "zettel" || cleanTitle(found[0].title) == "" {
+			continue
+		}
+		if want := linkText(found[0].title, l); !l.hasText || l.text != want {
+			edits = append(edits, textEdit{l, want})
+		}
+	}
+	if len(edits) == 0 {
+		return body, nil
+	}
+	return string(spliceLinkTexts([]byte(body), edits)), nil
 }

@@ -133,10 +133,18 @@ func summarize(u archive) error {
 	}
 	n, err := u.summarize(time.Now(), run, func(p string) { fmt.Fprintln(stderr, "zettel: writing the", p, "summary") })
 	fmt.Fprintf(stdout, "%d summaries written\n", n)
-	if n > 0 {
-		err = errors.Join(err, u.sync())
+	if err != nil {
+		// What failed stays due, and the next run tries again.
+		for _, line := range strings.Split(err.Error(), "\n") {
+			warnf("not written: %s", line)
+		}
 	}
-	return err
+	if n > 0 {
+		if err := u.sync(); err != nil {
+			warnf("not synced: %v", err)
+		}
+	}
+	return nil
 }
 
 // notice says when summaries are due. It never calls a model.
