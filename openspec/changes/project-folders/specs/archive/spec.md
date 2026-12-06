@@ -1,22 +1,30 @@
 ## ADDED Requirements
 
 ### Requirement: Note format
-A note SHALL be `zettels/<yyyy>/<mm>/<dd>/<id>.md` in a scope, its ID its UTC time to the millisecond as `yyyymmddThhmmssSSSZ`, and SHALL start with YAML front matter whose top-level keys are only `title`, `description`, `labels`, `reference`, `tags` and `metadata`, in that order, then a blank line and the body, with no project key or file paths. `zettel sync` SHALL move other top-level keys of a changed note into `metadata` and warn, leaving a key whose name `metadata` already has.
+A note SHALL be `zettels/<yyyy>/<mm>/<dd>/<id>.md` in a scope, its ID its UTC time to the millisecond as `yyyymmddThhmmssSSSZ`, and SHALL start with YAML front matter whose keys are `title`, `description`, `labels`, `repo`, `tags` and `metadata`, in that order, then Obsidian's `aliases` and `cssclasses` and the `keys` listed in `zettel.toml`, kept as written, then a blank line and the body. `sync` SHALL warn and `check` SHALL report any other top-level key, and the CLI MUST NOT move it.
 
 #### Scenario: Old header form
-- **WHEN** a changed note starts with `summary: <text>` and a `---` line and its body ends with `#decision`
-- **THEN** `zettel sync` rewrites it into front matter with that text as `description`, `labels` holding `decision`, and the rest of the body, and warns that it has no `title`
+- **WHEN** a changed note starts with `summary: <text>` and a `---` line and its body ends with `#decision #checkpoint #correction`
+- **THEN** `zettel sync` rewrites it into front matter with that text as `description`, `labels: [decision, progress]`, and the rest of the body with `#correction` kept, and warns that it has no `title`
 
-#### Scenario: Editor key moved
+#### Scenario: Editor key kept
 - **WHEN** a changed note has a top-level `aliases: [ssh fix]`
-- **THEN** `zettel sync` moves it to `metadata` as `aliases: [ssh fix]` and warns
+- **THEN** `zettel sync` keeps it after `metadata` and reports nothing
 
-#### Scenario: Name already in metadata
-- **WHEN** a changed note has a top-level `aliases` and its `metadata` already has `aliases`
-- **THEN** `zettel sync` leaves both, warns, and `zettel check` reports the top-level key
+#### Scenario: Key allowed by the user
+- **WHEN** `zettel.toml` has `keys = ["publish"]` and a note has `publish: true`
+- **THEN** nothing is reported
+
+#### Scenario: Unknown key
+- **WHEN** a changed zettel has a top-level `status: draft`
+- **THEN** `zettel sync` commits the file with the key in place and warns, and `zettel check` reports it
+
+#### Scenario: Topic front matter
+- **WHEN** a topic has a top-level `status: draft`
+- **THEN** nothing is reported, because topics belong to the user
 
 ### Requirement: Title and description
-Zettels and summaries SHALL have a one-line `title`, a short statement of the note's point, and a one-line `description` that summarizes the note, both written as YAML strings and quoted when YAML would misread them. `zettel new` and `zettel summarize --write` SHALL take them from `--title` and `--description`. `new`, `--write` and `sync` SHALL warn, and still write, when a title is over 80 characters or a description over 200. `check` SHALL report a missing one.
+Zettels and summaries SHALL have a one-line `title`, a short statement of the note's point, and a one-line `description` that summarizes the note, both written as YAML strings and quoted when YAML would misread them. `zettel new` SHALL take them from `--title` and `--description`, and `zettel summarize` from the summarizer's reply. Both, and `sync`, SHALL warn, and still write, when a title is over 80 characters or a description over 200. `check` SHALL report a missing one.
 
 #### Scenario: Title YAML would misread
 - **WHEN** `zettel new` gets the title `#decision: keep master`
@@ -42,7 +50,7 @@ The Markdown of notes, topics and summaries, including hashtags and wikilinks, t
 - **THEN** `zettel sync` leaves the link unchanged and reports nothing
 
 ### Requirement: Labels
-Labels SHALL be typed: front matter `labels` holds values from the fixed set `decision`, `discovery`, `problem`, `question`, `idea`, `reference`, `correction` and `checkpoint`, the same for every note type and not configurable. Every zettel SHALL have at least one. `zettel new` SHALL require `--label` and reject values outside the set; `sync` SHALL warn and `check` SHALL report a zettel without labels or with others. Hashtags MUST NOT be read as labels, nor labels as tags.
+Front matter `labels` SHALL hold values from the fixed, unconfigurable set `decision`, `discovery`, `problem`, `question`, `idea`, `reference`, `progress`, each with a built-in one-line meaning. Zettels SHALL have at least one, topics MAY, summaries none. `new` SHALL require `--label` and reject other values; `sync` SHALL warn and `check` SHALL report a zettel without labels or with others. Hashtags MUST NOT be read as labels, nor labels as tags.
 
 #### Scenario: Labelled note
 - **WHEN** an agent runs `zettel new` with `--label problem --label decision`
@@ -50,7 +58,7 @@ Labels SHALL be typed: front matter `labels` holds values from the fixed set `de
 
 #### Scenario: Label outside the set
 - **WHEN** an agent runs `zettel new` with `--label decisions`
-- **THEN** no note is written, the command exits nonzero and lists the set
+- **THEN** no note is written, the command exits nonzero and lists the set with each label's meaning
 
 #### Scenario: No label
 - **WHEN** an agent runs `zettel new` without `--label`
@@ -91,27 +99,35 @@ The CLI SHALL write `labels` and `tags` on one line as YAML flow arrays, `[a, b]
 - **WHEN** a note has `labels: {kind: decision}`
 - **THEN** `zettel check` reports that `labels` must be a list of labels
 
-### Requirement: Reference key
-`zettel new` SHALL add `reference` when the current directory is in a Git repository with a remote, in every scope: the normalized remote that matched a project, else `origin`, else the first remote, then `@` and the current branch. It SHALL leave out `@<branch>` on a detached HEAD, and the key outside such a repository. A reference SHALL have the form of a project entry without patterns, split into repository and branch at its first `@`.
+### Requirement: Repo key
+`zettel new` SHALL add `repo` when the current directory is in a Git repository with a remote, unless the repository's entries or paths resolve it to a scope other than the note's: the normalized remote that matched a scope, else `origin`, else the first remote, then `@` and the current branch, left out on a detached HEAD. A `repo` value SHALL have the form of a project entry without patterns, split into repository and branch at its first `@`.
 
 #### Scenario: Note from a worktree
 - **WHEN** an agent creates a note in a worktree of `github.com/kxress/dotfiles` on branch `steam-theme`
-- **THEN** the front matter holds `reference: github.com/kxress/dotfiles@steam-theme`
+- **THEN** the front matter holds `repo: github.com/kxress/dotfiles@steam-theme`
 
 #### Scenario: Detached HEAD
 - **WHEN** an agent creates a note in a checkout of `github.com/kxress/dotfiles` with a detached HEAD
-- **THEN** the front matter holds `reference: github.com/kxress/dotfiles`
+- **THEN** the front matter holds `repo: github.com/kxress/dotfiles`
 
 #### Scenario: Branch with a slash
 - **WHEN** an agent creates a note on branch `feature/icons` of `github.com/kxress/x`
-- **THEN** the front matter holds `reference: github.com/kxress/x@feature/icons`, which the entry `github.com/kxress/x@feature/*` matches
+- **THEN** the front matter holds `repo: github.com/kxress/x@feature/icons`, which the entry `github.com/kxress/x@feature/*` matches
 
 #### Scenario: Folder without Git
 - **WHEN** an agent creates a note with `--label idea` in a folder that is not in a repository
 - **THEN** the front matter holds only `title`, `description` and `labels`
 
+#### Scenario: Note sent to another scope
+- **WHEN** an agent in a clone of `github.com/kxress/dotfiles`, which resolves to project `dotfiles`, runs `zettel new --project inbox`
+- **THEN** the note has no `repo` key and later syncs leave it in the inbox
+
+#### Scenario: Unmapped repository
+- **WHEN** an agent in an unmapped clone of `github.com/kxress/scratch` runs `zettel new --project desktop`
+- **THEN** the note in `desktop` holds `repo: github.com/kxress/scratch@<branch>`
+
 ### Requirement: Custom metadata
-Any note type MAY carry `metadata`, a user-built YAML mapping with any keys, values and nesting. `zettel new --meta <key>=<value>` SHALL set keys, nesting at `.` and parsing the value as one line of YAML. Otherwise the CLI MUST NOT add, remove or change anything in it, except to redact credentials and move stray top-level keys in, and SHALL keep it when rewriting front matter. `zettel check` SHALL report a `metadata` that is not a mapping.
+Any note MAY carry `metadata`, a user-built YAML mapping with any keys, values and nesting. `zettel new --meta <key>=<value>` SHALL set keys, nesting at `.` and parsing the value as one line of YAML. Otherwise the CLI MUST NOT add, remove or change anything in it, except to redact credentials, and SHALL keep it when rewriting front matter. `zettel check` SHALL report a `metadata` that is not a mapping.
 
 #### Scenario: Metadata from the command line
 - **WHEN** an agent runs `zettel new` with `--meta ticket=42 --meta source.kind=interview`
@@ -126,7 +142,7 @@ Any note type MAY carry `metadata`, a user-built YAML mapping with any keys, val
 - **THEN** `zettel check` reports that `metadata` must be a mapping
 
 #### Scenario: Summary rewritten
-- **WHEN** a summary carries `metadata` and an agent saves a new version with `zettel summarize --write`
+- **WHEN** a summary carries `metadata` and `zettel summarize` writes a new version of it
 - **THEN** the new file keeps that `metadata`
 
 ### Requirement: Markdown parsing
@@ -160,8 +176,8 @@ A tag SHALL follow Obsidian's syntax, which Foam also reads: `#` and a name of l
 - **THEN** `zettel find --tag steam` lists the note
 
 #### Scenario: Foam tag string
-- **WHEN** a changed note has `tags: idea, reference` in its front matter
-- **THEN** both tags are found and `zettel sync` rewrites the value to `[idea, reference]`
+- **WHEN** a changed note has `tags: steam, ssh` in its front matter
+- **THEN** both tags are found and `zettel sync` rewrites the value to `[steam, ssh]`
 
 ### Requirement: Links
 The CLI SHALL read `[[x]]` with optional `#Heading`, `#^block` and `|text`, and `![[x]]` embeds. A target starting with `/` or with `./` or `../` SHALL be a path from the archive root or from the note; any other SHALL resolve to the one file whose root path ends with it at a `/`, ignoring case and with `.md` optional, else to a folder with `index.md` or `README.md`. Broken and ambiguous links and missing headings and blocks SHALL be reported only under the `links` lint rule.
@@ -194,11 +210,11 @@ The CLI SHALL read `[[x]]` with optional `#Heading`, `#^block` and `|text`, and 
 Links the CLI writes SHALL be a bare name when it is unique in the archive, otherwise the full path from the archive root without a leading `/` or `.md`, which Obsidian and Foam resolve alike. The CLI MUST NOT rewrite links in a body.
 
 #### Scenario: Month lists its days by path
-- **WHEN** an agent saves the `desktop/2026-12` summary and `2026-12-03` also has an `inbox` summary
+- **WHEN** `zettel summarize` writes the `desktop/2026-12` summary and `2026-12-03` also has an `inbox` summary
 - **THEN** the summary links that day as `[[desktop/summaries/daily/2026/12/2026-12-03]]`
 
 ### Requirement: Lint rules
-An optional synced `zettel.toml` at the archive root MAY hold a `[lint]` table with `tags`, the allowed tags, each also allowing the tags nested under it, compared without case; `metadata`, the allowed top-level `metadata` keys; and `links = true`. A missing rule SHALL leave that content free. `new` and `sync` SHALL warn about findings and still save; `check` SHALL report them. Any other key, including one for a strict field, SHALL make the file invalid.
+An optional synced `zettel.toml` at the archive root MAY hold `keys` and a `[lint]` table with `tags`, the allowed tags, each also allowing the tags nested under it, compared without case; `metadata`, the allowed top-level `metadata` keys; and `links = true`. A missing rule SHALL leave that content free. `new` and `sync` SHALL warn about findings and still save; `check` SHALL report them. Any other key, including one for a strict field, SHALL make the file invalid.
 
 #### Scenario: Tag outside the set
 - **WHEN** `zettel.toml` has `tags = ["steam", "ssh"]` and an agent writes a note with `#git`
@@ -221,22 +237,22 @@ An optional synced `zettel.toml` at the archive root MAY hold a `[lint]` table w
 - **THEN** `zettel check` reports the file as invalid, and the label set is unchanged
 
 ### Requirement: Search
-`zettel find` SHALL accept, combined with dates and scope: `--label` and `--tag`, repeatable with all required, tags ignoring case and including nested ones; `--meta <key>[=<value>]`, repeatable, matching a `metadata` key, nested at `.`, whose value or one of its list items equals the value; `--links-to <target>`, resolved like a link; and `--reference <entry>`, matching a note's `reference` like a project entry.
+`zettel find` SHALL accept, combined with `--date` and scope: `--label` and `--tag`, repeatable with all required, tags ignoring case and including nested ones; `--meta <key>[=<value>]`, repeatable, matching a `metadata` key, nested at `.`, whose value or one of its list items equals the value; `--links-to <target>`, resolved like a link; and `--repo <entry>`, matching a note's `repo` like a project entry.
 
 #### Scenario: Backlinks across projects
 - **WHEN** an agent runs `zettel find --all --links-to 20261203T155100123Z`
 - **THEN** every note in any scope that links to that ID is listed
 
 #### Scenario: Notes from one repository
-- **WHEN** an agent runs `zettel find --all --reference github.com/kxress/dotfiles`
+- **WHEN** an agent runs `zettel find --all --repo github.com/kxress/dotfiles`
 - **THEN** notes from every branch of that repository are listed from every scope
 
 #### Scenario: Notes from some branches
-- **WHEN** an agent runs `zettel find --all --reference github.com/kxress/dotfiles@steam-*`
-- **THEN** only notes whose `reference` has a branch matching `steam-*` are listed
+- **WHEN** an agent runs `zettel find --all --repo github.com/kxress/dotfiles@steam-*`
+- **THEN** only notes whose `repo` has a branch matching `steam-*` are listed
 
 ### Requirement: Search query
-`zettel find <query>` SHALL search titles, descriptions and bodies, code included. Each quoted phrase MUST appear. The other words SHALL rank notes by fusing, by reciprocal rank, BM25 with English stemming and the title weighted over the description over the body, and the cosine similarity of the notes' embeddings to the query's. Punctuation MUST NOT be read as syntax. Each result SHALL show a snippet of the match when there is one.
+`zettel find <query>...` SHALL join its words into one query and search titles, descriptions and bodies, code included. Each quoted phrase MUST appear. The other words SHALL rank notes by fusing, by reciprocal rank, BM25 with English stemming, weighting title over description over body, and the cosine similarity of embeddings. Punctuation MUST NOT be read as syntax. It SHALL print how it read the query, and a snippet per result.
 
 #### Scenario: Words in any order
 - **WHEN** a note's body says `picom blur hides the menus` and an agent runs `zettel find "menus picom"`
@@ -258,12 +274,20 @@ An optional synced `zettel.toml` at the archive root MAY hold a `[lint]` table w
 - **WHEN** an agent runs `zettel find 'class_g: NOT (fix'`
 - **THEN** the command does not fail on syntax and ranks by the words
 
+#### Scenario: Quotes lost by the shell
+- **WHEN** the shell passes `'"class_g"'` to `zettel find` as `class_g`
+- **THEN** the `query:` line shows `class_g` as ranked, not exact
+
+#### Scenario: Words as separate arguments
+- **WHEN** an agent runs `zettel find menus picom`
+- **THEN** the results are the same as for `zettel find "menus picom"`
+
 #### Scenario: Title outranks body
 - **WHEN** one note has `picom` in its title and another only in its body
 - **THEN** the first is listed first
 
 ### Requirement: Search results
-Without a query, `zettel find` SHALL list every matching note in time order. A query of only quoted phrases SHALL list every note containing them, ranked by BM25. Any other query SHALL list the best 20. A query that is a note ID SHALL rank notes by similarity to that note and leave it out, and SHALL fail when no note has that ID.
+Without a query, `zettel find` SHALL list every matching note, newest first. A query of only quoted phrases SHALL list every note containing them, ranked by BM25. Any other query SHALL list the best 20. A query that is a note ID SHALL list that note first, then the notes most similar to it, and SHALL fail when no note has that ID.
 
 #### Scenario: Exact phrase
 - **WHEN** 30 notes contain `class_g`, one only in a fenced code block, and an agent runs `zettel find '"class_g"'`
@@ -275,23 +299,23 @@ Without a query, `zettel find` SHALL list every matching note in time order. A q
 
 #### Scenario: Notes like a given note
 - **WHEN** an agent runs `zettel find --all 20261203T155100123Z`
-- **THEN** notes from every scope are ranked by similarity to that note, which is not listed
+- **THEN** that note is listed first, then notes from every scope ranked by similarity to it
 
 #### Scenario: Unknown ID
 - **WHEN** an agent runs `zettel find 20991231T000000000Z` and no note has that ID
 - **THEN** the command exits nonzero and says no note has it
 
-### Requirement: Similar notes
-`zettel new` SHALL warn with the path of a note in the same scope from the same local day whose title and description share at least 60% of their words with the new one's, and SHALL still write the new note.
+### Requirement: Help
+`zettel --help` and `zettel <command> --help` SHALL print the usage, and the labels with their meanings, and exit zero.
 
-#### Scenario: Agent records the same fix twice
-- **WHEN** an agent creates a note whose title and description nearly repeat one written an hour earlier in the same project
-- **THEN** both notes exist and the warning gives the earlier note's path
+#### Scenario: Agent unsure of the labels
+- **WHEN** an agent runs `zettel new --help`
+- **THEN** it sees the flags of `new` and each label with its one-line meaning
 
 ## MODIFIED Requirements
 
 ### Requirement: Note creation
-`zettel new` SHALL read a UTF-8 Markdown body from stdin, or from `--file <path>`, write a note in the resolved scope under an ID unused in every scope, print its path, the scope and why it was chosen, and sync. It SHALL fail only for a missing, empty or multi-line title or description, an empty body, a missing `--label` or one outside the set, a `--meta` without `=` or whose value is not one line of YAML, or an invalid project name. Lint findings MUST NOT fail it.
+`zettel new` SHALL read a UTF-8 Markdown body from stdin, or from `--file <path>`, write a note in the resolved scope under an ID unused in every scope, print its absolute path, the scope and why it was chosen, and sync. It SHALL fail only for a missing, empty or multi-line title or description, an empty body, a missing `--label` or one outside the set, a `--meta` without `=` or whose value is not one line of YAML, or a `--project` naming no scope. Lint findings MUST NOT fail it.
 
 #### Scenario: Note written
 - **WHEN** an agent runs the command with a one-line title, description and label, and a body
@@ -306,10 +330,14 @@ Without a query, `zettel find` SHALL list every matching note in time order. A q
 - **THEN** it is stored under `2026/12/04`
 
 ### Requirement: Local-time queries
-`zettel find` SHALL interpret `--from` and `--to` as inclusive local dates, and print each matching note's ID, local time, scope and title, with its description below, from the resolved scope or, with `--all`, from every scope. Without dates it SHALL match every date.
+`zettel find` SHALL read `--date` as a local day, month or year, or an inclusive range of them with either end open, and match every date without it. It SHALL print the archive folder once, then each matching note's path from the archive root, local time and title, with its description below, from the resolved scope or, with `--all`, from every scope.
+
+#### Scenario: Open range
+- **WHEN** an agent runs `zettel find --date 2026-11..`
+- **THEN** every note from November 1, local time, onwards is listed
 
 #### Scenario: Local day spans two UTC days
-- **WHEN** a user at UTC-3 finds notes for December 3
+- **WHEN** a user at UTC-3 runs `zettel find --date 2026-12-03`
 - **THEN** the result includes the note stored under `2026/12/04` at 01:00 UTC and excludes notes before 03:00 UTC on December 3
 
 ### Requirement: Credential redaction
@@ -324,11 +352,15 @@ Without a query, `zettel find` SHALL list every matching note in time order. A q
 - **THEN** the key is replaced before the commit and a warning is printed
 
 ### Requirement: Locating notes
-`zettel where` SHALL print the archive folder; the resolved scope, its folder and why it was chosen; the project's repositories and local paths; the path of its latest monthly summary; the ID, title and description of its five latest notes; the label set and any lint rules; and, in the inbox from outside the archive, the suggestions for the current repository.
+`zettel where` SHALL print the archive folder; the resolved scope, its folder and why it was chosen; its repositories and local paths; its latest monthly summary; the path, title and description of its five latest notes; the labels with their meanings; up to 30 of its most used tags and `metadata` keys; any lint rules; and, when resolution fell through to the inbox, the suggestions.
 
 #### Scenario: Agent searches the archive
 - **WHEN** an agent runs `zettel where` in a mapped repository
 - **THEN** it gets the archive folder, the project's folder, its latest summary and recent notes, which it can read with ordinary tools
+
+#### Scenario: Names already in use
+- **WHEN** the project's notes use `#steam` 40 times and `#ssh` twice, and the `metadata` key `ticket` once
+- **THEN** `where` lists `steam` before `ssh` and lists `ticket`, and suggests no other names
 
 ### Requirement: Corrections
 The CLI SHALL accept direct edits to, hand-written notes in, and moves of notes between, any scopes as normal changes; editing a file and running `zettel sync` is how an agent adds to or corrects a note.
@@ -338,7 +370,7 @@ The CLI SHALL accept direct edits to, hand-written notes in, and moves of notes 
 - **THEN** the edit is committed and its daily summary is due again
 
 ### Requirement: Offline check
-`zettel check` SHALL report, over every scope and without changing the archive's files or using the network: notes whose name, folder or front matter is wrong, including stray keys, zettels without labels and values outside the label set; lint findings; missing or stale summaries; invalid or reserved folder names; invalid project config or `zettel.toml`; and missing `.gitattributes` or `.gitignore` lines. It SHALL exit nonzero when it finds any.
+`zettel check` SHALL report, over every scope and without changing the archive's files or using the network: notes whose name, folder or front matter is wrong, including top-level keys outside the allowed ones, zettels without labels and values outside the label set; lint findings; missing or stale summaries; invalid or reserved folder names; invalid project config or `zettel.toml`; and missing `.gitattributes` or `.gitignore` lines. It SHALL exit nonzero when it finds any.
 
 #### Scenario: Problem found
 - **WHEN** a note has no description

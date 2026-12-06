@@ -12,7 +12,7 @@ Each top-level archive folder whose name does not start with `.` SHALL be a scop
 - **THEN** its notes, summaries and ID links keep working under the new name
 
 ### Requirement: Shared and local project config
-A project MAY have a tracked `project.toml` that lists `repos`, and an untracked `project.local.toml` that lists `paths` and more `repos`. The CLI SHALL concatenate the lists of both files, ignore duplicates, and MUST NOT read `paths` from `project.toml`. Both files SHALL be optional.
+A scope, the inbox included, MAY have a tracked `project.toml` that lists `repos` and an untracked `project.local.toml` that lists `paths`. The CLI SHALL ignore duplicate entries, MUST NOT read `paths` from `project.toml` or `repos` from `project.local.toml`, and `check` SHALL report them. Both files SHALL be optional.
 
 #### Scenario: Local paths stay local
 - **WHEN** a path is added on one machine and the archive syncs
@@ -23,7 +23,7 @@ A project MAY have a tracked `project.toml` that lists `repos`, and an untracked
 - **THEN** the merged file lists both entries and is valid TOML
 
 ### Requirement: Repository entries
-A `repos` entry SHALL be a normalized remote, `host/path` without scheme, user, port, trailing slash or `.git` and with the host lowercased, optionally followed by `@<branch>`, the same form as a note's `reference`. In both parts `*` SHALL match any characters except `/`.
+A `repos` entry SHALL be a normalized remote, `host/path` without scheme, user, port, trailing slash or `.git` and with the host lowercased, optionally followed by `@<branch>`, the same form as a note's `repo`. In both parts `*` SHALL match any characters except `/`.
 
 #### Scenario: Same repository, different URLs
 - **WHEN** a project lists `github.com/kxress/x` and a repository's remote is `git@github.com:kxress/x.git`, `https://github.com/kxress/x` or `ssh://git@github.com:22/kxress/x.git`
@@ -38,7 +38,7 @@ A `repos` entry SHALL be a normalized remote, `host/path` without scheme, user, 
 - **THEN** the note is written to that project, and a checkout on another branch does not match the entry
 
 ### Requirement: Project resolution
-The CLI SHALL resolve a scope in this order: `--project`; inside the archive, the scope folder containing the current directory, else the inbox; inside a Git repository, over all its remotes, an entry whose branch matches, then an exact entry, then a pattern; a local path containing the repository's main location or the current directory, deepest first; else the inbox. Several projects at one step SHALL resolve to the inbox with a warning.
+The CLI SHALL resolve a scope in this order: `--project`; inside the archive, the scope folder containing the current directory, else the inbox; inside a Git repository, over all its remotes and every scope's entries, the inbox's included, an entry whose branch matches, then an exact entry, then a pattern; a local path containing the repository's main location or the current directory, deepest first; else the inbox. Several scopes at one step SHALL resolve to the inbox with a warning.
 
 #### Scenario: Branch entry beats repository entry
 - **WHEN** project `desktop` lists `github.com/kxress/dotfiles@steam-*`, project `dotfiles` lists `github.com/kxress/dotfiles`, and the current branch is `steam-theme`
@@ -64,18 +64,22 @@ The main location of a repository SHALL be the parent of its Git common director
 - **THEN** it resolves to that project
 
 ### Requirement: Named projects
-`--project <name>` and `zettel file <name>` SHALL create the project when it does not exist, with an empty `project.toml`, and SHALL warn without failing when the new name is within two edits of, or a prefix of, an existing project's name. `inbox` SHALL name the inbox.
+`--project <name>` SHALL name an existing project, or `inbox` for the inbox, and SHALL otherwise fail, listing the closest project names. Only `zettel file` SHALL create a project, with an empty `project.toml`, and it SHALL warn without failing when the new name is within two edits of, or a prefix of, an existing project's name.
 
-#### Scenario: New project by name
-- **WHEN** an agent runs `zettel new --project home-network` and no such folder exists
-- **THEN** `home-network/` is created and the note is written in it
+#### Scenario: Unknown project
+- **WHEN** an agent runs `zettel new --project desktp` and only `desktop` exists
+- **THEN** no note is written, the command exits nonzero and the error names `desktop`
 
-#### Scenario: Likely typo
-- **WHEN** an agent runs `zettel new --project desktp` and `desktop` exists
-- **THEN** `desktp/` is created, the note is written in it and the warning names `desktop`
+#### Scenario: Project created by filing
+- **WHEN** the user runs `zettel file home-network` and no such folder exists
+- **THEN** `home-network/` is created with the current repository in its `project.toml`
+
+#### Scenario: Likely typo when filing
+- **WHEN** the user runs `zettel file desktp` and `desktop` exists
+- **THEN** `desktp/` is created and the warning names `desktop`
 
 ### Requirement: Suggestions for unknown repositories
-When `zettel new` or `zettel where` resolves to the inbox from outside the archive, the CLI SHALL warn and list up to three candidate projects, best first: projects holding notes from the same repository, projects of sibling repositories, then projects with an entry of the same owner sharing a name word. It SHALL print the `zettel file` command for the best one, or for a new project named after the repository.
+When `zettel new` or `zettel where` falls through to the inbox at the last step of resolution, the CLI SHALL warn and list up to three candidate projects, best first: projects holding notes whose `repo` names the same repository, projects of sibling repositories, then projects with an entry of the same owner sharing a name word. It SHALL print the `zettel file` command for the best one, or for a new project named after the repository.
 
 #### Scenario: Sibling repository
 - **WHEN** a note is created in an unmapped clone of `github.com/kxress/steam-icons` whose sibling folder `steam-twill` resolves to `desktop`
@@ -86,7 +90,7 @@ When `zettel new` or `zettel where` resolves to the inbox from outside the archi
 - **THEN** the warning suggests `zettel file <name>` with a name taken from the remote's last segment
 
 ### Requirement: Filing
-`zettel file <project> [<reference>|<path>] [--branch]` SHALL map the source to the project, defaulting to the current repository or folder: a remote goes to `project.toml`, with `@<branch>` when the reference has one or with `--branch`, and a folder or remote-less repository goes to `project.local.toml` by its main location. It SHALL remove an identical entry from other projects, move matching inbox notes into the project, print the changes and sync.
+`zettel file <scope> [<repo> | @<branch> | <path>]` SHALL map the source, by default the current repository or folder, to the scope: a remote goes to `project.toml` with the branch when the argument has one, `@<branch>` alone meaning the current repository, and a folder or remote-less repository goes to `project.local.toml` by its main location. It SHALL remove an identical entry from other scopes, move matching inbox notes into the scope, print the changes and sync.
 
 #### Scenario: Repository filed
 - **WHEN** the user runs `zettel file desktop` in a clone of `github.com/kxress/steam-icons` with three inbox notes from it
@@ -96,20 +100,20 @@ When `zettel new` or `zettel where` resolves to the inbox from outside the archi
 - **WHEN** `github.com/kxress/x` is an entry of `a` and the user runs `zettel file b github.com/kxress/x`
 - **THEN** the entry is in `b` only, and notes already in `a` stay there
 
-#### Scenario: Only this branch
-- **WHEN** the user runs `zettel file desktop --branch` in a worktree of `github.com/kxress/dotfiles` on branch `steam-theme`
-- **THEN** `desktop/project.toml` lists `github.com/kxress/dotfiles@steam-theme`
+#### Scenario: Some branches only
+- **WHEN** the user runs `zettel file desktop @steam-*` in a worktree of `github.com/kxress/dotfiles`
+- **THEN** `desktop/project.toml` lists `github.com/kxress/dotfiles@steam-*`
+
+#### Scenario: Kept in the inbox
+- **WHEN** the user runs `zettel file inbox` in an unmapped clone of `github.com/kxress/scratch`
+- **THEN** `inbox/project.toml` lists it, its notes stay in the inbox, and `new` and `where` no longer print suggestions there
 
 ### Requirement: Inbox filing on sync
-`zettel sync` SHALL move inbox notes whose `reference` resolves to a project by its entries, and SHALL print, for each repository with three or more inbox notes, a notice with the `zettel file` command for its best candidate project.
+`zettel sync` SHALL move inbox notes whose `repo` resolves to a project by its entries.
 
 #### Scenario: Mapping made on another machine
 - **WHEN** another machine added a repository to a project and this machine's inbox holds notes from that repository
 - **THEN** the next sync after the merge moves those notes into the project
-
-#### Scenario: Repository collecting notes
-- **WHEN** the inbox holds four notes from an unmapped repository
-- **THEN** `zettel sync` prints a notice naming the repository and the `zettel file` command
 
 ### Requirement: Archive-wide IDs
 Note IDs SHALL be unique across the inbox and every project.

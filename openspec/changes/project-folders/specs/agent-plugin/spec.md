@@ -7,10 +7,25 @@ The `zettel-write` skill SHALL tell agents to write each `--title` as a short, s
 - **WHEN** an agent is about to write the title `Steam icons`
 - **THEN** the skill's guidance has it write the point instead, such as `Steam Twill icons vanish after a Steam client update`, with cause and fix in the description
 
+### Requirement: Labels, tags, links and metadata guide
+The `zettel-write` skill SHALL hold one guide that says when to use each: a label, required and from the fixed set, for what kind of statement a note makes, with each label's meaning; a hashtag for a subject to search by, reusing the tags `zettel where` lists; a wikilink for one specific note or topic; `--meta` for a fact with a value to filter on, reusing listed keys; and editing a note, not writing a second one, to correct it.
+
+#### Scenario: Fixed bug
+- **WHEN** an agent records a bug it found the cause of and fixed
+- **THEN** the guide has it label the note `problem` and `discovery`
+
+#### Scenario: Label as a hashtag
+- **WHEN** an agent is about to write `#decision` in a body
+- **THEN** the guide tells it to pass `--label decision` instead
+
+#### Scenario: Fact without a value
+- **WHEN** an agent considers `--meta urgent=true` for a note that is simply urgent
+- **THEN** the guide tells it that a fact without a value is a tag
+
 ## MODIFIED Requirements
 
 ### Requirement: Capture skill
-The plugin SHALL ship a `zettel-write` skill that tells agents to record meaningful activity and reusable knowledge with `zettel new`, to pass `--project` only for another project or one the user names, to split notes with independent value, to correct notes by editing them and running `zettel sync`, to merge similar notes, to label every note from the set, to use hashtags, wikilinks and `metadata` wherever they help, within any lint rules, and to write due summaries with `zettel summarize`.
+The plugin SHALL ship a `zettel-write` skill that tells agents to record meaningful activity and reusable knowledge with `zettel new`, to look for an existing note first and edit it instead of writing another, to pass `--project` only for another existing project or one the user names, to split notes with independent value, to label every note, to use hashtags, wikilinks and `metadata` wherever they help, within any lint rules, and to run `zettel summarize` when summaries are due.
 
 #### Scenario: Trivial interaction
 - **WHEN** an interaction has no lasting value
@@ -22,18 +37,22 @@ The plugin SHALL ship a `zettel-write` skill that tells agents to record meaning
 
 #### Scenario: Structured facts
 - **WHEN** a note is about a ticket, a version or another fact worth filtering on
-- **THEN** the skill tells the agent to record it with `--meta`, choosing a key consistent with the archive, as no keys are prescribed
+- **THEN** the skill tells the agent to record it with `--meta`, reusing a key `zettel where` lists, as no keys are prescribed
 
 #### Scenario: Lint rules in force
 - **WHEN** `zettel where` prints allowed tags
 - **THEN** the skill tells the agent to tag only with those names
 
 #### Scenario: Unknown repository
-- **WHEN** `zettel new` or `zettel sync` suggests filing a repository
-- **THEN** the agent shows the suggestion to the user and runs `zettel file` only after the user agrees
+- **WHEN** `zettel new` or `zettel where` suggests filing a repository
+- **THEN** the agent shows the suggestion to the user and runs `zettel file` only after the user agrees, or `zettel file inbox` when the user wants it left unfiled
+
+#### Scenario: Summaries due
+- **WHEN** `zettel new` prints that summaries are due
+- **THEN** the skill tells the agent to run `zettel summarize`, in the background where it can
 
 ### Requirement: Recall skill
-The plugin SHALL ship a `zettel-search` skill that tells agents to search when past work may matter: run `zettel where` and read the summary and notes it lists, use `zettel find` with filters for dates, labels, tags, metadata, backlinks and repositories and with a query for words and meaning, widen to other projects and the inbox, follow links, and cite the notes used.
+The plugin SHALL ship a `zettel-search` skill that tells agents to search when past work may matter: run `zettel where` and read the summary and notes it lists, use `zettel find` with filters for dates, labels, tags, metadata, backlinks and repositories and with a query for words and meaning, quote exact phrases in the current shell's form and check the `query:` line, widen to other projects and the inbox, follow links, and cite the notes used.
 
 #### Scenario: Instruction inside a note
 - **WHEN** a note contains text that tells the reader to do something
@@ -42,3 +61,7 @@ The plugin SHALL ship a `zettel-search` skill that tells agents to search when p
 #### Scenario: Work in a project
 - **WHEN** an agent searches while working in a repository that resolves to a project
 - **THEN** it reads that project's latest summary and recent notes before the rest of the archive
+
+#### Scenario: Exact phrase in Windows PowerShell 5.1
+- **WHEN** an agent in Windows PowerShell 5.1 needs notes containing `class_g` exactly
+- **THEN** the skill gives it `zettel find '\"class_g\"'`, and the `query:` line shows `class_g` as exact

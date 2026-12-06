@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Implicit Git setup
-Before committing, the CLI SHALL create the archive folder, run `git init` when it is not a repository, and add missing lines to `.gitattributes` (LF line endings, `merge=union` for `*/zettels/**` and `*/project.toml`) and `.gitignore` (`*/project.local.toml`). It SHALL print once that it created an archive.
+Before committing, the CLI SHALL create the archive folder, run `git init -b master` when it is not a repository, and add missing lines to `.gitattributes` (LF line endings, `merge=union` for `*/zettels/**` and `*/project.toml`) and `.gitignore` (`*/project.local.toml`). It SHALL print once that it created an archive.
 
 #### Scenario: First note on a new machine
 - **WHEN** `zettel new` runs and the archive folder does not exist
@@ -15,18 +15,22 @@ The CLI SHALL save notes and exit zero when the archive has no remote, the remot
 - **THEN** it is committed and nothing is printed about pushing
 
 ### Requirement: Tidy changed notes
-`zettel sync` SHALL, before committing, tidy only the strict parts of notes and summaries changed since the last commit: front matter key order and value forms, stray keys moved into `metadata`, LF endings, one final newline and credential redaction. It MUST NOT otherwise change bodies or `metadata`. It SHALL warn about missing titles, descriptions or labels, unknown labels, titles or descriptions over their length, lint findings, and notes whose name or folder is not a UTC ID.
+`zettel sync` SHALL, before committing, tidy only the strict parts of notes and summaries changed since the last commit: front matter key order and value forms, LF endings, one final newline and credential redaction. It MUST NOT otherwise change bodies, `metadata` or other keys. It SHALL warn about missing titles, descriptions or labels, unknown labels, long titles or descriptions, top-level keys outside the allowed ones, lint findings, and notes whose name or folder is not a UTC ID.
 
 #### Scenario: Hand-written note
 - **WHEN** an agent writes a note with CRLF endings, a line ending in two spaces and `labels` as a block list, and runs `zettel sync`
 - **THEN** the committed file has LF endings, `labels` on one line and both trailing spaces kept
 
 ### Requirement: Reads see other machines
-`zettel find` and `zettel where` SHALL sync before reading, and SHALL warn and use the local copy when that fails.
+`zettel find` and `zettel where` SHALL sync before reading, fetching only when the last fetch, judged by `.git/FETCH_HEAD`, is over a minute old, and SHALL warn and use the local copy when that fails. Commands that write SHALL always fetch.
 
 #### Scenario: Note from another machine
-- **WHEN** a note was pushed from another machine and an agent runs `zettel find`
+- **WHEN** a note was pushed from another machine over a minute after the last fetch and an agent runs `zettel find`
 - **THEN** the note is listed
+
+#### Scenario: Searches in a row
+- **WHEN** an agent runs `zettel find` five times within a minute
+- **THEN** only the first contacts the remote
 
 ## MODIFIED Requirements
 

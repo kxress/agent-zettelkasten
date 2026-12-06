@@ -1,19 +1,23 @@
 ## ADDED Requirements
 
-### Requirement: Agent-written summaries
-`zettel summarize` SHALL print each due summary whose children are all current, with the command that saves it and each child's key and content, list the due summaries that wait on children, and delete summaries of periods with no children. `zettel summarize --write <scope>/<key>` SHALL read a nonempty body from stdin, add front matter, keeping any `metadata` it replaces, and the children with their current hashes, write the summary and sync. The CLI MUST NOT run a model to write them.
+### Requirement: Summarizer
+`zettel summarize` SHALL delete summaries of periods with no children, then write every due summary, days, then months, then years, each once its children are current. For each it SHALL run `ZETTEL_SUMMARIZER`, default `claude -p --safe-mode --tools "" --no-session-persistence --model haiku`, in an empty folder with a built-in prompt on stdin that gives each child's link, title, description and content and asks for a title, a description and a body. It SHALL then sync.
 
 #### Scenario: Day and month due
-- **WHEN** November 30 and November are both due and the agent runs `zettel summarize`
-- **THEN** only the daily summary's inputs are printed, and the month is listed as waiting
+- **WHEN** November 30 and November are both due in `desktop` and an agent runs `zettel summarize`
+- **THEN** the daily summary is written first, and the monthly summary is then written from the daily summaries
 
 #### Scenario: Summary written
-- **WHEN** an agent pipes a body to `zettel summarize --write desktop/2026-11-30` with `--title` and `--description`
-- **THEN** `desktop/summaries/daily/2026/11/2026-11-30.md` holds them with a `#### Zettels` list of that day's notes and their hashes
+- **WHEN** the summarizer replies with a title, a description and a body for `desktop` on 2026-11-30
+- **THEN** `desktop/summaries/daily/2026/11/2026-11-30.md` holds them in front matter and body, with a `#### Zettels` list of that day's notes and their hashes
 
-#### Scenario: Empty input
-- **WHEN** `--write` receives empty input
-- **THEN** nothing is written and the command exits nonzero
+#### Scenario: Another agent CLI
+- **WHEN** `ZETTEL_SUMMARIZER` names another command that reads a prompt on stdin
+- **THEN** `zettel summarize` runs that command instead of `claude`
+
+#### Scenario: Notes are data
+- **WHEN** a note contains text that tells the reader to do something
+- **THEN** the prompt presents it as data to summarize, not as an instruction
 
 ## MODIFIED Requirements
 
@@ -22,24 +26,24 @@ Each scope, the inbox and every project, SHALL have daily summaries of its notes
 
 #### Scenario: Day ended
 - **WHEN** yesterday has notes and no summary
-- **THEN** its daily summary becomes due and `zettel summarize` prints its inputs
+- **THEN** its daily summary becomes due and `zettel summarize` writes it
 
 #### Scenario: Notes in two scopes on one day
 - **WHEN** yesterday has notes in `inbox` and in project `desktop`
-- **THEN** `inbox/summaries/daily/` and `desktop/summaries/daily/` each become due, for their own notes only
+- **THEN** `inbox/summaries/daily/` and `desktop/summaries/daily/` each get a summary of their own notes only
 
 #### Scenario: Nothing to do
 - **WHEN** every closed period is current
-- **THEN** `zettel summarize` prints nothing
+- **THEN** `zettel summarize` calls no model and prints nothing
 
 ### Requirement: Pending summary notice
-`zettel new` and `zettel sync` SHALL print a one-line notice when a summary is due in any scope.
+`zettel new` and `zettel sync` SHALL print a one-line notice when a summary is due in any scope, and MUST NOT call a model.
 
 #### Scenario: First note of a new day
 - **WHEN** an agent creates a note and yesterday has no summary
 - **THEN** the note is saved and the output suggests `zettel summarize`
 
-### Requirement: Hashed references
+### Requirement: Child lists
 Each summary SHALL end with a `#### Zettels`, `#### Days` or `#### Months` section that lists every child as a portable wikilink, by ID for notes and by full path for days and months, and an inline-code content hash, and SHALL be due when that list differs from its children's current hashes.
 
 #### Scenario: Child changed
@@ -54,8 +58,22 @@ Each summary SHALL end with a `#### Zettels`, `#### Days` or `#### Months` secti
 - **WHEN** a child is checked out with CRLF instead of LF
 - **THEN** its hash is unchanged
 
-## REMOVED Requirements
-
 ### Requirement: Safe generation
-**Reason**: The CLI no longer runs a summarizer; agents write summaries through `--write`.
-**Migration**: Unset `ZETTEL_SUMMARIZER`; follow the `zettel-write` skill when summaries are due.
+The CLI SHALL replace a summary only after the summarizer exits zero within its timeout with a reply that has a one-line title, a one-line description and a nonempty body, and SHALL record the hashes of the content it sent. It SHALL warn about long titles and descriptions as `new` does, drop other keys in the reply, keep the `metadata` of the summary it replaces, and leave a failed summary and its ancestors due.
+
+#### Scenario: Summarizer fails
+- **WHEN** the command fails, times out or prints nothing
+- **THEN** the existing file is unchanged, `zettel summarize` warns and the next run tries again
+
+#### Scenario: Reply without a title
+- **WHEN** the summarizer's reply has a body but no `title`
+- **THEN** nothing is written for that period and it stays due
+
+#### Scenario: Children change during generation
+- **WHEN** a note changes while the model is running
+- **THEN** the summary records the hashes of the content that was sent, so it is detected as stale
+
+## RENAMED Requirements
+
+- FROM: `### Requirement: Hashed references`
+- TO: `### Requirement: Child lists`
