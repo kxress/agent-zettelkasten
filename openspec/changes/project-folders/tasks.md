@@ -84,7 +84,7 @@
 
 ## 11. Release
 
-- [ ] 11.1 Version 0.4.0 in the CLI and plugin; `mise run check` on kdsk0-win11 and klap0-devuan
+- [x] 11.1 Version 0.4.0 in the CLI and plugin; `mise run check` on kdsk0-win11 and klap0-devuan
 - [ ] 11.2 Open the fixture vault in Obsidian and confirm every link and tag resolves as `zettel check` says, that `[[id|title]]` links show the title, `[[id\|title]]` in a table cell included, that editing another property keeps nested `metadata`, and that the Front Matter Title plugin shows titles. Foam is secondary and is not tested by hand; its compatibility rests on its parser source, which task 2.3 read
 - [ ] 11.3 Tag v0.4.0; install the binary, plugin and Codex skills on both machines, removing the old skill names
 - [ ] 11.4 Move the archive's root `zettels/` and `summaries/` into `inbox/` and sync; have an agent write the titles and tags `check` lists as missing

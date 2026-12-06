@@ -14,7 +14,7 @@ import (
 )
 
 // version matches plugin/.claude-plugin/plugin.json.
-const version = "0.3.1"
+const version = "0.4.0"
 
 const usage = `usage: zettel <command>
 
