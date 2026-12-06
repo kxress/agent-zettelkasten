@@ -37,7 +37,7 @@
 ## 6. Search
 
 - [ ] 6.1 Answer every query from the index: `find`, `where` (including hashtags and `metadata` keys in use), backlinks, link checks, link titles, lint, suggestions, filing, summary hashes, ID uniqueness
-- [ ] 6.2 `find <query>...`: words joined into one query, quoted FTS5 terms, required phrases, `porter` over `unicode61` without diacritics, BM25 weights, snippets, the `query:` line; phrase-only queries list every match, others the best 20
+- [x] 6.2 `find <query>...`: words joined into one query, quoted FTS5 terms, required phrases, `porter` over `unicode61` without diacritics, BM25 weights, snippets, the `query:` line; phrase-only queries list every match, others the best 20
 - [x] 6.3 Embeddings: a converter pinned to a model revision and checksum writes the int8 model and vocabulary, committed with the MIT notice and built in with `go:embed`; BERT pre-tokenizer with accent stripping (`golang.org/x/text`) and WordPiece without special tokens, mean pooling and normalization as the model's config says, within a stated cosine tolerance of Model2Vec's vectors on golden texts; vectors in `index.db`; cosine ranking fused with BM25 by reciprocal rank; a note ID as the query, listed first
 - [ ] 6.4 Tests: every query gives the same results with the index deleted, unwritable, corrupt or from an older schema; edits, deletions and merges outside the CLI; same-second edit; parallel commands; queries with punctuation; quotes lost by the shell; embeddings on an offline machine; a model change
 - [ ] 6.5 Benchmark on a generated 10,000-note archive: cold build with embeddings, warm `find` with and without a query, `where` and `check`, including process start
