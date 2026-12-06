@@ -113,8 +113,7 @@ func (ix *index) search(q query, candidates map[int64]bool) ([]hit, error) {
 	}
 
 	// BM25 over notes with any word and every phrase.
-	rows, err := ix.db.Query(fmt.Sprintf(`SELECT f.id, f.path, f.title, f.description,
-		snippet(fts, -1, '', '', '…', 12)
+	rows, err := ix.db.Query(fmt.Sprintf(`SELECT f.id, f.path, f.title, f.description
 		FROM fts JOIN files f ON f.id = fts.rowid
 		WHERE fts MATCH ? AND f.kind = 'zettel'
 		ORDER BY bm25(fts, %d, %d, %d), f.path`, titleWeight, descriptionWeight, bodyWeight), q.match())
@@ -124,12 +123,11 @@ func (ix *index) search(q query, candidates map[int64]bool) ([]hit, error) {
 	var lexical []hit
 	for rows.Next() {
 		var h hit
-		if err := rows.Scan(&h.id, &h.path, &h.title, &h.description, &h.snippet); err != nil {
+		if err := rows.Scan(&h.id, &h.path, &h.title, &h.description); err != nil {
 			rows.Close()
 			return nil, err
 		}
 		if allowed(h.id) {
-			h.snippet = oneLine(h.snippet)
 			lexical = append(lexical, h)
 		}
 	}
@@ -137,7 +135,7 @@ func (ix *index) search(q query, candidates map[int64]bool) ([]hit, error) {
 		return nil, err
 	}
 	if len(q.words) == 0 {
-		return lexical, nil // exact: every match
+		return lexical, ix.snippets(q, lexical) // exact: every match
 	}
 
 	// Embedding similarity over every note, or over the phrase matches.
@@ -158,7 +156,31 @@ func (ix *index) search(q query, candidates map[int64]bool) ([]hit, error) {
 			return nil, err
 		}
 	}
-	return fuse(rankedResults, lexical, semantic), nil
+	hits := fuse(rankedResults, lexical, semantic)
+	return hits, ix.snippets(q, hits)
+}
+
+// snippets sets the snippet of each hit that matches the query's words,
+// only for the hits listed, since a snippet costs more than a match.
+func (ix *index) snippets(q query, hits []hit) error {
+	stmt, err := ix.db.Prepare(`SELECT snippet(fts, -1, '', '', '…', 12) FROM fts WHERE fts MATCH ? AND rowid = ?`)
+	if err != nil {
+		return err
+	}
+	defer stmt.Close()
+	match := q.match()
+	for i := range hits {
+		var s string
+		err := stmt.QueryRow(match, hits[i].id).Scan(&s)
+		if err == sql.ErrNoRows {
+			continue // found by meaning alone
+		}
+		if err != nil {
+			return err
+		}
+		hits[i].snippet = oneLine(s)
+	}
+	return nil
 }
 
 // byVector ranks zettels by cosine similarity to a unit vector.

@@ -38,7 +38,10 @@ type embedder struct {
 	rows   []int8
 }
 
-var loadModel = sync.OnceValue(func() *embedder {
+// loadModel parses the built-in model once per process.
+var loadModel = sync.OnceValue(parseModel)
+
+func parseModel() *embedder {
 	rows := int(binary.LittleEndian.Uint32(modelVectors[4:]))
 	dim := int(binary.LittleEndian.Uint32(modelVectors[8:]))
 	if string(modelVectors[:4]) != "ZMV1" || dim != embedDim {
@@ -57,7 +60,7 @@ var loadModel = sync.OnceValue(func() *embedder {
 		e.vocab[token] = i
 	}
 	return e
-})
+}
 
 // normalizeText does what Hugging Face's BertNormalizer does with
 // clean_text, handle_chinese_chars and lowercase set, and strip_accents
