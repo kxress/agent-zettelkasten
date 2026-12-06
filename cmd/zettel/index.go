@@ -30,7 +30,7 @@ CREATE TABLE files (
 	id INTEGER PRIMARY KEY,
 	path TEXT NOT NULL UNIQUE,    -- slash path from the archive root
 	scope TEXT NOT NULL,
-	kind TEXT NOT NULL,           -- zettel, summary, topic or other
+	kind TEXT NOT NULL,           -- zettel, summary, topic, other Markdown, or file
 	note_id TEXT,                 -- a zettel's ID
 	utc INTEGER,                  -- a zettel's time, Unix milliseconds
 	size INTEGER NOT NULL,
@@ -73,7 +73,7 @@ CREATE TABLE blocks (
 );
 CREATE TABLE suffixes (
 	file INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,
-	suffix TEXT NOT NULL          -- lower case, without .md
+	suffix TEXT NOT NULL          -- lower case, Markdown without .md
 );
 CREATE INDEX suffixes_suffix ON suffixes(suffix);
 CREATE VIRTUAL TABLE fts USING fts5(title, description, body, tokenize = 'porter unicode61 remove_diacritics 2');
@@ -247,7 +247,7 @@ func (ix *index) refresh(now time.Time) error {
 					}
 					return nil
 				}
-				if !entry.Type().IsRegular() || !strings.EqualFold(filepath.Ext(p), ".md") {
+				if !entry.Type().IsRegular() {
 					return nil
 				}
 				info, err := entry.Info()
@@ -258,8 +258,18 @@ func (ix *index) refresh(now time.Time) error {
 				seen[rel] = true
 				k, ok := known[rel]
 				size, mtime := info.Size(), info.ModTime().UnixNano()
-				if ok && k.size == size && k.mtime == mtime && k.at-mtime >= int64(recheckWindow) {
+				markdown := strings.EqualFold(filepath.Ext(p), ".md")
+				if ok && k.size == size && k.mtime == mtime && (!markdown || k.at-mtime >= int64(recheckWindow)) {
 					return nil
+				}
+				if !markdown {
+					// Other files are indexed by name only, so links to them resolve.
+					if ok {
+						if err := deleteFile(ctx, conn, k.id); err != nil {
+							return err
+						}
+					}
+					return insertOther(ctx, conn, s, rel, size, mtime, now)
 				}
 				data, err := os.ReadFile(p)
 				if err != nil {
@@ -365,11 +375,29 @@ func insertFile(ctx context.Context, conn *sql.Conn, s scope, rel string, data [
 	return err
 }
 
-// pathSuffixes lists every suffix of a path at a `/`, in lower case and
-// without `.md`, so a bare or partial link resolves with one lookup.
+func insertOther(ctx context.Context, conn *sql.Conn, s scope, rel string, size, mtime int64, now time.Time) error {
+	res, err := conn.ExecContext(ctx, `INSERT INTO files
+		(path, scope, kind, size, mtime, indexed, hash, title, description, repo, branch)
+		VALUES (?, ?, 'file', ?, ?, ?, '', '', '', '', '')`, rel, s.name, size, mtime, now.UnixNano())
+	if err != nil {
+		return err
+	}
+	id, err := res.LastInsertId()
+	for _, suffix := range pathSuffixes(rel) {
+		if err == nil {
+			_, err = conn.ExecContext(ctx, "INSERT INTO suffixes VALUES (?, ?)", id, suffix)
+		}
+	}
+	return err
+}
+
+// pathSuffixes lists every suffix of a path at a `/`, in lower case and,
+// for Markdown, without `.md`, so a bare or partial link resolves with one lookup.
 func pathSuffixes(rel string) []string {
 	rel = strings.ToLower(rel)
-	rel = strings.TrimSuffix(rel, ".md")
+	if strings.HasSuffix(rel, ".md") {
+		rel = strings.TrimSuffix(rel, ".md")
+	}
 	out := []string{rel}
 	for i := 0; i < len(rel); i++ {
 		if rel[i] == '/' {
