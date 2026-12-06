@@ -85,7 +85,7 @@ func run(command string, args []string) error {
 		if err != nil {
 			return err
 		}
-		path, err := a.create(time.Now(), clean(summary), clean(body))
+		path, err := a.scope(inbox).create(time.Now(), clean(summary), clean(body))
 		if err != nil {
 			return err
 		}
@@ -98,14 +98,14 @@ func run(command string, args []string) error {
 		}
 		notice()
 	case "check":
-		problems, err := a.check()
+		problems, notes, err := a.check()
 		if err != nil {
 			return err
 		}
 		for _, p := range problems {
 			fmt.Println(p)
 		}
-		fmt.Printf("checked %d notes in %s\n", a.count(), a.dir)
+		fmt.Printf("checked %d notes in %s\n", notes, a.dir)
 		if len(problems) > 0 {
 			return fmt.Errorf("%d problems", len(problems))
 		}

@@ -17,7 +17,7 @@ const (
 	gitTimeout   = 60 * time.Second
 	lockTimeout  = 2 * time.Minute
 	syncAttempts = 8
-	attributes   = "* text=auto eol=lf\nzettels/** merge=union\n"
+	attributes   = "* text=auto eol=lf\n*/zettels/** merge=union\n*/topics/** merge=union\n*/project.toml merge=union\n"
 )
 
 func runGit(dir string, args ...string) (string, error) {
@@ -136,9 +136,17 @@ func (a archive) commit() error {
 	if _, err := a.git("add", "--all"); err != nil {
 		return err
 	}
-	staged, err := a.git("diff", "--cached", "--name-only")
-	if err != nil || staged == "" {
+	staged, err := a.git("diff", "--cached", "--name-only", "--diff-filter=AM")
+	if err != nil {
 		return err
+	}
+	for _, path := range strings.Split(strings.TrimSpace(staged), "\n") {
+		if strings.HasPrefix(path, inbox+"/topics/") {
+			fmt.Fprintf(os.Stderr, "zettel: warning: %s: %s\n", path, inboxTopicAdvice)
+		}
+	}
+	if _, err := a.git("diff", "--cached", "--quiet"); err == nil {
+		return nil
 	}
 	_, err = a.git("commit", "--quiet", "-m", "Update zettelkasten")
 	return err
@@ -161,7 +169,7 @@ func (a archive) merge(upstream string) (retry bool, err error) {
 	conflicts := strings.FieldsFunc(out, func(r rune) bool { return r == 0 })
 	var manual []string
 	for _, path := range conflicts {
-		if !strings.HasPrefix(path, "summaries/") {
+		if !isSummary(path) {
 			manual = append(manual, path)
 		}
 	}
@@ -244,4 +252,11 @@ func (a archive) commitUnlessMerging() error {
 		return nil
 	}
 	return a.commit()
+}
+
+// isSummary reports whether a slash-separated archive path is a summary in
+// some scope.
+func isSummary(path string) bool {
+	parts := strings.SplitN(path, "/", 3)
+	return len(parts) == 3 && parts[1] == "summaries"
 }

@@ -49,9 +49,9 @@ func TestSummaryLevels(t *testing.T) {
 		t.Fatal(err)
 	}
 	day := time.Date(2026, 11, 30, 10, 0, 0, 0, time.UTC)
-	first, _ := a.create(day, "First", "Body")
-	a.create(day.Add(time.Hour), "Second", "Body")
-	a.create(time.Date(2026, 12, 3, 9, 0, 0, 0, time.UTC), "Today", "Body")
+	first, _ := a.scope(inbox).create(day, "First", "Body")
+	a.scope(inbox).create(day.Add(time.Hour), "Second", "Body")
+	a.scope(inbox).create(time.Date(2026, 12, 3, 9, 0, 0, 0, time.UTC), "Today", "Body")
 
 	// On December 4, November 30 and December 3 are closed; December and 2026 are not.
 	now := time.Date(2026, 12, 4, 1, 0, 0, 0, time.UTC)
@@ -66,7 +66,7 @@ func TestSummaryLevels(t *testing.T) {
 	if n, err := summarizeWith(t, a, now, f); err != nil || n != 3 {
 		t.Fatalf("wrote %d, %v", n, err)
 	}
-	daily := read(t, a, "summaries/daily/2026/11/2026-11-30.md")
+	daily := read(t, a, "inbox/summaries/daily/2026/11/2026-11-30.md")
 	if !strings.HasPrefix(daily, "summary: Things happened\n---\n\n- Did [[x]].\n\n#### Zettels\n\n- [[20261130T100000000Z]] `") ||
 		strings.Contains(daily, "[[made]]") || strings.Count(daily, "\n- [[") != 2 {
 		t.Errorf("daily summary:\n%s", daily)
@@ -74,7 +74,7 @@ func TestSummaryLevels(t *testing.T) {
 	if !strings.Contains(f.calls[0], "=== [[20261130T110000000Z]]\nsummary: Second") {
 		t.Errorf("prompt:\n%s", f.calls[0])
 	}
-	monthly := read(t, a, "summaries/monthly/2026/2026-11.md")
+	monthly := read(t, a, "inbox/summaries/monthly/2026/2026-11.md")
 	if !strings.Contains(monthly, "#### Days\n\n- [[2026-11-30]] `"+blobHash([]byte(daily))+"`\n") {
 		t.Errorf("monthly summary:\n%s", monthly)
 	}
@@ -96,10 +96,10 @@ func TestSummaryLevels(t *testing.T) {
 	next := time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC)
 	f = &fakeModel{}
 	summarizeWith(t, a, next, f)
-	if got := read(t, a, "summaries/yearly/2026.md"); !strings.Contains(got, "#### Months\n\n- [[2026-11]] `") || !strings.Contains(got, "- [[2026-12]] `") {
+	if got := read(t, a, "inbox/summaries/yearly/2026.md"); !strings.Contains(got, "#### Months\n\n- [[2026-11]] `") || !strings.Contains(got, "- [[2026-12]] `") {
 		t.Errorf("yearly summary:\n%s", got)
 	}
-	if problems, err := a.check(); err != nil || len(problems) > 0 {
+	if problems, _, err := a.check(); err != nil || len(problems) > 0 {
 		t.Errorf("check: %v %v", problems, err)
 	}
 }
@@ -108,7 +108,7 @@ func TestSummarizerFailureKeepsFiles(t *testing.T) {
 	a := userArchive(t.TempDir())
 	os.MkdirAll(a.gitDir, 0o755)
 	day := time.Date(2026, 10, 5, 10, 0, 0, 0, time.UTC)
-	a.create(day, "Note", "Body")
+	a.scope(inbox).create(day, "Note", "Body")
 	now := time.Date(2026, 11, 2, 0, 0, 0, 0, time.UTC)
 	f := &fakeModel{fail: true}
 	if n, err := summarizeWith(t, a, now, f); err == nil || n != 0 {
@@ -118,7 +118,7 @@ func TestSummarizerFailureKeepsFiles(t *testing.T) {
 	if len(f.calls) != 1 {
 		t.Errorf("calls = %d", len(f.calls))
 	}
-	if _, err := os.Stat(a.summaryPath(period{daily, day.Truncate(24 * time.Hour)})); err == nil {
+	if _, err := os.Stat(a.scope(inbox).summaryPath(period{daily, day.Truncate(24 * time.Hour)})); err == nil {
 		t.Error("a failed summary was written")
 	}
 	if due, _ := a.due(now); len(due) != 1 {
@@ -129,7 +129,7 @@ func TestSummarizerFailureKeepsFiles(t *testing.T) {
 func TestSummaryRemovedWithItsNotes(t *testing.T) {
 	a := userArchive(t.TempDir())
 	os.MkdirAll(a.gitDir, 0o755)
-	path, _ := a.create(time.Date(2026, 10, 5, 10, 0, 0, 0, time.UTC), "Note", "Body")
+	path, _ := a.scope(inbox).create(time.Date(2026, 10, 5, 10, 0, 0, 0, time.UTC), "Note", "Body")
 	now := time.Date(2026, 10, 6, 0, 0, 0, 0, time.UTC)
 	summarizeWith(t, a, now, &fakeModel{})
 	os.Remove(path)
@@ -137,7 +137,7 @@ func TestSummaryRemovedWithItsNotes(t *testing.T) {
 	if n, err := summarizeWith(t, a, now, f); err != nil || n != 1 || len(f.calls) != 0 {
 		t.Errorf("wrote %d with %d calls, %v", n, len(f.calls), err)
 	}
-	if _, err := os.Stat(a.summaryPath(period{daily, time.Date(2026, 10, 5, 0, 0, 0, 0, time.UTC)})); err == nil {
+	if _, err := os.Stat(a.scope(inbox).summaryPath(period{daily, time.Date(2026, 10, 5, 0, 0, 0, 0, time.UTC)})); err == nil {
 		t.Error("the summary of an empty day remains")
 	}
 }

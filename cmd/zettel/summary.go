@@ -75,8 +75,8 @@ func blobHash(data []byte) string {
 	return hex.EncodeToString(h.Sum(nil))[:12]
 }
 
-func (a archive) summaryPath(p period) string {
-	base := filepath.Join(a.dir, "summaries", levels[p.level].name)
+func (s scope) summaryPath(p period) string {
+	base := filepath.Join(s.dir, "summaries", levels[p.level].name)
 	switch p.level {
 	case daily:
 		return filepath.Join(base, p.start.Format("2006"), p.start.Format("01"), p.key()+".md")
@@ -87,20 +87,20 @@ func (a archive) summaryPath(p period) string {
 }
 
 // children reads the inputs of a period, sorted by link.
-func (a archive) children(p period) ([]child, error) {
+func (s scope) children(p period) ([]child, error) {
 	var dir string
 	var match func(name string) (string, bool)
 	switch p.level {
 	case daily:
-		dir = a.dayDir(p.start)
+		dir = s.dayDir(p.start)
 		match = func(name string) (string, bool) {
 			id, ok := strings.CutSuffix(name, ".md")
 			t, err := parseID(id)
-			return id, ok && err == nil && a.dayDir(t) == dir
+			return id, ok && err == nil && s.dayDir(t) == dir
 		}
 	default:
 		sub := period{p.level - 1, p.start}
-		dir = filepath.Dir(a.summaryPath(sub))
+		dir = filepath.Dir(s.summaryPath(sub))
 		match = func(name string) (string, bool) {
 			key, ok := strings.CutSuffix(name, ".md")
 			t, err := time.Parse(levels[p.level-1].key, key)
@@ -154,7 +154,7 @@ func readRefs(path, heading string) (refs []ref, ok bool) {
 }
 
 // periods lists every period of a level that has children or a summary.
-func (a archive) periods(level int) ([]period, error) {
+func (s scope) periods(level int) ([]period, error) {
 	var patterns []string
 	var layouts []string
 	switch level {
@@ -170,12 +170,12 @@ func (a archive) periods(level int) ([]period, error) {
 	}
 	seen := map[time.Time]bool{}
 	for i, pattern := range patterns {
-		matches, err := filepath.Glob(filepath.Join(a.dir, filepath.FromSlash(pattern)))
+		matches, err := filepath.Glob(filepath.Join(s.dir, filepath.FromSlash(pattern)))
 		if err != nil {
 			return nil, err
 		}
 		for _, m := range matches {
-			rel, _ := filepath.Rel(a.dir, m)
+			rel, _ := filepath.Rel(s.dir, m)
 			parts := strings.Split(filepath.ToSlash(rel), "/")
 			n := strings.Count(layouts[i], "/") + 1
 			name := strings.Join(parts[len(parts)-n:], "/")
@@ -194,17 +194,17 @@ func (a archive) periods(level int) ([]period, error) {
 
 // stale reports whether a closed period's summary is missing, outdated or,
 // with no children left, should be deleted.
-func (a archive) stale(p period, now time.Time) (bool, []child, error) {
+func (s scope) stale(p period, now time.Time) (bool, []child, error) {
 	if p.end().After(now) {
 		return false, nil, nil
 	}
-	children, err := a.children(p)
+	children, err := s.children(p)
 	if err != nil {
 		return false, nil, err
 	}
-	refs, ok := readRefs(a.summaryPath(p), levels[p.level].heading)
+	refs, ok := readRefs(s.summaryPath(p), levels[p.level].heading)
 	if len(children) == 0 {
-		_, err := os.Stat(a.summaryPath(p))
+		_, err := os.Stat(s.summaryPath(p))
 		return err == nil, nil, nil
 	}
 	if !ok || len(refs) != len(children) {
@@ -220,19 +220,19 @@ func (a archive) stale(p period, now time.Time) (bool, []child, error) {
 
 // due lists stale periods at every level. A parent whose children are stale
 // is listed too, since it will change once they are rebuilt.
-func (a archive) due(now time.Time) ([]period, error) {
+func (s scope) due(now time.Time) ([]period, error) {
 	var out []period
 	for level := range levels {
-		ps, err := a.periods(level)
+		ps, err := s.periods(level)
 		if err != nil {
 			return nil, err
 		}
 		for _, p := range ps {
-			s, _, err := a.stale(p, now)
+			due, _, err := s.stale(p, now)
 			if err != nil {
 				return nil, err
 			}
-			if s {
+			if due {
 				out = append(out, p)
 			}
 		}
@@ -242,11 +242,11 @@ func (a archive) due(now time.Time) ([]period, error) {
 
 // summarize rebuilds every stale summary, level by level. A parent is skipped
 // when one of its children failed. The model runs without the lock held.
-func (a archive) summarize(now time.Time, run func(prompt string) (string, error), progress func(string)) (written int, err error) {
+func (s scope) summarize(now time.Time, run func(prompt string) (string, error), progress func(string)) (written int, err error) {
 	failed := map[period]bool{} // parents of periods that could not be rebuilt
 	var errs []error
 	for level := range levels {
-		ps, err := a.periods(level)
+		ps, err := s.periods(level)
 		if err != nil {
 			return written, err
 		}
@@ -257,15 +257,15 @@ func (a archive) summarize(now time.Time, run func(prompt string) (string, error
 				}
 				continue
 			}
-			s, children, err := a.stale(p, now)
+			due, children, err := s.stale(p, now)
 			if err != nil {
 				return written, err
 			}
-			if !s {
+			if !due {
 				continue
 			}
 			progress(p.String())
-			err = a.writeSummary(p, children, run)
+			err = s.writeSummary(p, children, run)
 			if err != nil {
 				errs = append(errs, fmt.Errorf("%s: %w", p, err))
 				if level < yearly {
@@ -286,10 +286,10 @@ func truncate(t time.Time, level int) time.Time {
 	return time.Date(t.Year(), 1, 1, 0, 0, 0, 0, time.UTC)
 }
 
-func (a archive) writeSummary(p period, children []child, run func(string) (string, error)) error {
-	path := a.summaryPath(p)
+func (s scope) writeSummary(p period, children []child, run func(string) (string, error)) error {
+	path := s.summaryPath(p)
 	if len(children) == 0 {
-		return a.locked(func() error { return os.Remove(path) })
+		return s.archive.locked(func() error { return os.Remove(path) })
 	}
 	out, err := run(prompt(p, children))
 	if err != nil {
@@ -308,7 +308,7 @@ func (a archive) writeSummary(p period, children []child, run func(string) (stri
 	for _, c := range children {
 		fmt.Fprintf(&b, "- [[%s]] `%s`\n", c.link, c.hash)
 	}
-	return a.locked(func() error {
+	return s.archive.locked(func() error {
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 			return err
 		}
@@ -424,23 +424,23 @@ func splitCommand(line string) ([]string, error) {
 }
 
 // checkSummaries reports summaries without a summary line or reference list.
-func (a archive) checkSummaries() []string {
+func (s scope) checkSummaries() []string {
 	var problems []string
 	for level := range levels {
-		ps, err := a.periods(level)
+		ps, err := s.periods(level)
 		if err != nil {
 			return append(problems, err.Error())
 		}
 		for _, p := range ps {
-			path := a.summaryPath(p)
+			path := s.summaryPath(p)
 			if _, err := os.Stat(path); err != nil {
 				continue
 			}
-			rel, _ := filepath.Rel(a.dir, path)
+			rel := s.archive.rel(path)
 			if _, err := readSummary(path); err != nil {
-				problems = append(problems, filepath.ToSlash(rel)+": "+err.Error())
+				problems = append(problems, rel+": "+err.Error())
 			} else if _, ok := readRefs(path, levels[level].heading); !ok {
-				problems = append(problems, filepath.ToSlash(rel)+": no "+levels[level].heading+" section")
+				problems = append(problems, rel+": no "+levels[level].heading+" section")
 			}
 		}
 	}

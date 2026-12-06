@@ -13,15 +13,15 @@ var brt = time.FixedZone("BRT", -3*3600)
 func TestCreateUsesUTCAndAvoidsCollisions(t *testing.T) {
 	a := userArchive(t.TempDir())
 	now := time.Date(2026, 12, 3, 22, 0, 0, 999e6, brt)
-	first, err := a.create(now, "First", "Body")
+	first, err := a.scope(inbox).create(now, "First", "Body")
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := a.create(now, "Second", "Body")
+	second, err := a.scope(inbox).create(now, "Second", "Body")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := filepath.Join(a.dir, "zettels", "2026", "12", "04", "20261204T010000999Z.md"); first != want {
+	if want := filepath.Join(a.dir, "inbox", "zettels", "2026", "12", "04", "20261204T010000999Z.md"); first != want {
 		t.Errorf("first = %s, want %s", first, want)
 	}
 	if filepath.Base(second) != "20261204T010001000Z.md" {
@@ -31,7 +31,7 @@ func TestCreateUsesUTCAndAvoidsCollisions(t *testing.T) {
 	if string(data) != "summary: First\n---\n\nBody\n" {
 		t.Errorf("content = %q", data)
 	}
-	if problems, err := a.check(); err != nil || len(problems) != 0 {
+	if problems, _, err := a.check(); err != nil || len(problems) != 0 {
 		t.Errorf("check = %v, %v", problems, err)
 	}
 }
@@ -39,7 +39,7 @@ func TestCreateUsesUTCAndAvoidsCollisions(t *testing.T) {
 func TestCreateRejectsBadSummary(t *testing.T) {
 	a := userArchive(t.TempDir())
 	for _, summary := range []string{"", " ", "a\nb"} {
-		if _, err := a.create(time.Now(), summary, "Body"); err == nil {
+		if _, err := a.scope(inbox).create(time.Now(), summary, "Body"); err == nil {
 			t.Errorf("summary %q accepted", summary)
 		}
 	}
@@ -47,10 +47,10 @@ func TestCreateRejectsBadSummary(t *testing.T) {
 
 func TestCheckFindsProblems(t *testing.T) {
 	a := userArchive(t.TempDir())
-	write(t, filepath.Join(a.dir, "zettels/2026/12/03/20261203T120000000Z.md"), "no summary\n")
-	write(t, filepath.Join(a.dir, "zettels/2026/12/03/20261204T120000000Z.md"), "summary: x\n---\n")
-	write(t, filepath.Join(a.dir, "zettels/2026/12/03/20261203T130000000Z.md"), "summary: x\nsummary: y\n---\n")
-	problems, err := a.check()
+	write(t, filepath.Join(a.dir, "inbox/zettels/2026/12/03/20261203T120000000Z.md"), "no summary\n")
+	write(t, filepath.Join(a.dir, "inbox/zettels/2026/12/03/20261204T120000000Z.md"), "summary: x\n---\n")
+	write(t, filepath.Join(a.dir, "inbox/zettels/2026/12/03/20261203T130000000Z.md"), "summary: x\nsummary: y\n---\n")
+	problems, _, err := a.check()
 	if err != nil || len(problems) != 3 {
 		t.Errorf("problems = %v, %v", problems, err)
 	}

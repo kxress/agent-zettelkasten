@@ -54,7 +54,7 @@ func TestConcurrentWritersConverge(t *testing.T) {
 	for _, a := range []archive{one, two} {
 		for range each {
 			wg.Go(func() {
-				if _, err := a.create(time.Now(), "Note", a.dir); err != nil {
+				if _, err := a.scope(inbox).create(time.Now(), "Note", a.dir); err != nil {
 					t.Error(err)
 				}
 				if err := a.sync(); err != nil {
@@ -69,7 +69,7 @@ func TestConcurrentWritersConverge(t *testing.T) {
 	mustSync(t, one)
 	for _, a := range []archive{one, two} {
 		// Two machines can pick the same millisecond; the union merge then keeps both bodies.
-		if n := a.count(); n < each {
+		if n := a.scope(inbox).count(); n < each {
 			t.Errorf("%s has %d notes", a.dir, n)
 		}
 		if status, _ := a.git("status", "--porcelain"); status != "" {
@@ -85,7 +85,7 @@ func TestConcurrentWritersConverge(t *testing.T) {
 
 func TestNoteConflictKeepsBothSides(t *testing.T) {
 	one, two := clones(t)
-	path, err := one.create(time.Now(), "Shared", "Base")
+	path, err := one.scope(inbox).create(time.Now(), "Shared", "Base")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -109,7 +109,7 @@ func TestNoteConflictKeepsBothSides(t *testing.T) {
 
 func TestSummaryConflictTakesUpstream(t *testing.T) {
 	one, two := clones(t)
-	rel := "summaries/daily/2026/12/2026-12-03.md"
+	rel := "inbox/summaries/daily/2026/12/2026-12-03.md"
 	write(t, filepath.Join(one.dir, rel), "one\n")
 	write(t, filepath.Join(two.dir, rel), "two\n")
 	mustSync(t, one)
@@ -150,7 +150,7 @@ func TestOfflineKeepsCommit(t *testing.T) {
 	one, two := clones(t)
 	url, _ := one.git("remote", "get-url", "origin")
 	one.git("remote", "set-url", "origin", filepath.Join(t.TempDir(), "missing"))
-	if _, err := one.create(time.Now(), "Offline", "Body"); err != nil {
+	if _, err := one.scope(inbox).create(time.Now(), "Offline", "Body"); err != nil {
 		t.Fatal(err)
 	}
 	if err := one.sync(); err == nil {
@@ -162,7 +162,7 @@ func TestOfflineKeepsCommit(t *testing.T) {
 	one.git("remote", "set-url", "origin", strings.TrimSpace(url))
 	mustSync(t, one)
 	mustSync(t, two)
-	if n := two.count(); n != 1 {
+	if n := two.scope(inbox).count(); n != 1 {
 		t.Errorf("notes = %d", n)
 	}
 }

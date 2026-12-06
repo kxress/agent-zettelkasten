@@ -68,23 +68,23 @@ func parseID(id string) (time.Time, error) {
 	return t, nil
 }
 
-func (a archive) dayDir(t time.Time) string {
-	return filepath.Join(a.dir, "zettels", filepath.FromSlash(t.UTC().Format("2006/01/02")))
+func (s scope) dayDir(t time.Time) string {
+	return filepath.Join(s.dir, "zettels", filepath.FromSlash(t.UTC().Format("2006/01/02")))
 }
 
-func (a archive) notePath(t time.Time) string {
-	return filepath.Join(a.dayDir(t), formatID(t)+".md")
+func (s scope) notePath(t time.Time) string {
+	return filepath.Join(s.dayDir(t), formatID(t)+".md")
 }
 
 // create writes a new note, moving to the next free millisecond on collision.
-func (a archive) create(now time.Time, summary, body string) (string, error) {
+func (s scope) create(now time.Time, summary, body string) (string, error) {
 	summary = strings.TrimSpace(summary)
 	if summary == "" || strings.ContainsAny(summary, "\r\n") {
 		return "", errors.New("--summary must be one non-empty line")
 	}
 	content := "summary: " + summary + "\n---\n\n" + strings.TrimSpace(body) + "\n"
 	for t := now; ; t = t.Add(time.Millisecond) {
-		path := a.notePath(t)
+		path := s.notePath(t)
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 			return "", err
 		}
@@ -123,11 +123,11 @@ func readSummary(path string) (string, error) {
 	return summary, nil
 }
 
-// check returns one message per malformed note.
-func (a archive) check() ([]string, error) {
+// check returns one message per malformed note in the scope.
+func (s scope) check() ([]string, error) {
 	var problems []string
-	root := filepath.Join(a.dir, "zettels")
-	problems = append(problems, a.checkSummaries()...)
+	root := filepath.Join(s.dir, "zettels")
+	problems = append(problems, s.checkSummaries()...)
 	err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			if path == root && errors.Is(err, fs.ErrNotExist) {
@@ -138,10 +138,9 @@ func (a archive) check() ([]string, error) {
 		if entry.IsDir() {
 			return nil
 		}
-		rel, _ := filepath.Rel(a.dir, path)
-		rel = filepath.ToSlash(rel)
+		rel := s.archive.rel(path)
 		t, err := parseID(strings.TrimSuffix(entry.Name(), ".md"))
-		if err != nil || a.notePath(t) != path {
+		if err != nil || s.notePath(t) != path {
 			problems = append(problems, rel+": name or folder does not match a UTC timestamp")
 			return nil
 		}
@@ -150,19 +149,51 @@ func (a archive) check() ([]string, error) {
 		}
 		return nil
 	})
+	if s.name == inbox {
+		topics, _ := filepath.Glob(filepath.Join(s.dir, "topics", "*.md"))
+		for _, t := range topics {
+			problems = append(problems, s.archive.rel(t)+": "+inboxTopicAdvice)
+		}
+	}
 	return problems, err
 }
 
 // count returns the number of files that are named and placed like notes.
-func (a archive) count() int {
+func (s scope) count() int {
 	n := 0
-	filepath.WalkDir(filepath.Join(a.dir, "zettels"), func(path string, entry fs.DirEntry, err error) error {
+	filepath.WalkDir(filepath.Join(s.dir, "zettels"), func(path string, entry fs.DirEntry, err error) error {
 		if err == nil && entry.Type().IsRegular() {
-			if t, err := parseID(strings.TrimSuffix(entry.Name(), ".md")); err == nil && a.notePath(t) == path {
+			if t, err := parseID(strings.TrimSuffix(entry.Name(), ".md")); err == nil && s.notePath(t) == path {
 				n++
 			}
 		}
 		return nil
 	})
 	return n
+}
+
+// check reports problems in the layout and in every scope.
+func (a archive) check() ([]string, int, error) {
+	scopes, problems, err := a.scopes()
+	if err != nil {
+		return nil, 0, err
+	}
+	notes := 0
+	for _, s := range scopes {
+		p, err := s.check()
+		if err != nil {
+			return nil, 0, err
+		}
+		problems = append(problems, p...)
+		notes += s.count()
+	}
+	return problems, notes, nil
+}
+
+func (a archive) rel(path string) string {
+	rel, err := filepath.Rel(a.dir, path)
+	if err != nil {
+		return path
+	}
+	return filepath.ToSlash(rel)
 }
