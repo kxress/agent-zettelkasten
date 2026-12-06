@@ -492,6 +492,18 @@ There is no `--limit`. Filters narrow a search, and phrases make it exact.
 - Similarity is a brute-force scan in Go, a few milliseconds for 10,000 notes. sqlite-vec would run the same scan as a C extension.
 - Note text never leaves the machine.
 
+**Model choice.** Task 2.2 compared blink-8M with [potion-base-8M](https://huggingface.co/minishlab/potion-base-8M), the general Model2Vec model, on klap0-devuan. Each of 20 queries paraphrased one of the 20 zettels then in the user's archive, mostly in other words, such as "keep the macbook awake with the lid closed while charging":
+
+| | blink-8M | potion-base-8M |
+|---|---|---|
+| target first | 12 of 20 | 10 of 20 |
+| target in top 3 | 17 of 20 | 16 of 20 |
+| mean reciprocal rank | 0.73 | 0.66 |
+
+blink-8M ranked the target higher in 11 queries and lower in 5, so the CLI uses it. Twenty notes is a small sample, and BM25 is fused in at query time anyway.
+
+Both models' files have the same shape: a single F32 `embeddings` tensor of [vocabulary, 256], `normalize: true`, and no weight or token-mapping tensors. Both tokenizers are a `BertNormalizer` with `lowercase: true` and `strip_accents: null`, which Hugging Face reads as following `lowercase`, so accents are stripped. Pre-tokenizing is `BertPreTokenizer` and the model is WordPiece with the `##` prefix. Model2Vec adds no special tokens and drops `[UNK]` before taking the mean. Embedding the 20 notes, 6,821 tokens, took 4.6 ms. Parsing the vocabulary from `tokenizer.json` took most of the 58 ms load time, so the CLI embeds a prebuilt vocabulary table instead of the JSON.
+
 Static embeddings ignore word order and context, and split words outside their 30,000-token vocabulary, such as `picom`, into pieces. BM25 and phrases make up for both.
 
 **Speed.** Target: warm `find`, `where` and `check` on a 10,000-note archive within 100 ms, plus the sync that reads do first. Task 6.5 measures it.
